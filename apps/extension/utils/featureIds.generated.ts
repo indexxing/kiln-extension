@@ -124,7 +124,11 @@ export const ALL_FEATURE_IDS = [
 	"eventProgressTracker",
 	"hideCollectibles",
 	"toolboxPageJump",
-	"addonLibrary"
+	"addonLibrary",
+	"pronouns",
+	"placeRecommendations",
+	"tradeTemplates",
+	"improvedOfficialProfileThemes"
 ] as const;
 
 export type FeatureId = (typeof ALL_FEATURE_IDS)[number];

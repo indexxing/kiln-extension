@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { getPreviewThemeId } from "@/utils/officialProfileThemes";
 import { runFeature } from "@/utils/runFeature";
 import {
 	_condensedTabBars,
@@ -79,6 +80,9 @@ export default defineContentScript({
 							showDisclosures,
 						),
 					);
+				}
+				if (values.enabled.includes("pronouns")) {
+					runFeature("pronouns", () => view.userListPronouns());
 				}
 				return;
 			}
@@ -225,6 +229,7 @@ export default defineContentScript({
 					}
 					if (
 						values.enabled.includes("customProfileThemes") &&
+						getPreviewThemeId() === null &&
 						/^\/(u\/[^/]+|users\/\d+)\/?$/.test(window.location.pathname)
 					) {
 						runFeature("customProfileThemes", () =>
@@ -236,6 +241,14 @@ export default defineContentScript({
 									values.config.customProfileThemes ?? {},
 								),
 							),
+						);
+					}
+					if (
+						values.enabled.includes("improvedOfficialProfileThemes") &&
+						/^\/(u\/[^/]+|users\/\d+)\/?$/.test(window.location.pathname)
+					) {
+						runFeature("improvedOfficialProfileThemes", () =>
+							view.improvedOfficialProfileThemes(userId),
 						);
 					}
 					if (values.enabled.includes("userAliases")) {
@@ -297,6 +310,13 @@ export default defineContentScript({
 									userId,
 									showDisclosures,
 								),
+							),
+						);
+					}
+					if (values.enabled.includes("pronouns")) {
+						runFeature("pronouns", () =>
+							getUserDetails().then((self) =>
+								view.pronouns(self?.userId ?? null, userId, showDisclosures),
 							),
 						);
 					}

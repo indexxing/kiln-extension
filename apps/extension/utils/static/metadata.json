@@ -4,7 +4,9 @@
 		"internal": "https://polytoria.com/api/",
 		"extension": "https://kiln-api.indexx.dev/v1/",
 		"proxy": "https://kiln-api.indexx.dev/v1/proxy/",
-		"currencyRates": "https://kiln-api.indexx.dev/v1/currency-rates"
+		"currencyRates": "https://kiln-api.indexx.dev/v1/currency-rates",
+		"polytrack": "https://polytrack.top/",
+		"love": "https://polytoria.trade/"
 	},
 	"economy": {
 		"membershipTax": {

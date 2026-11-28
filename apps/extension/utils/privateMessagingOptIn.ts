@@ -18,10 +18,14 @@ import { endpoints } from "@/utils/endpoints";
 import { _syncedMessagingOptIns } from "@/utils/storage";
 import { getApiSession } from "@/utils/utilities";
 
-export async function syncMessagingOptIn(userId: number, enabled: boolean) {
+export async function syncMessagingOptIn(
+	userId: number,
+	enabled: boolean,
+	force = false,
+) {
 	const key = `${endpoints.extension}${userId}`;
 	const synced = await _syncedMessagingOptIns.getValue();
-	if ((synced[key] ?? false) === enabled) return true;
+	if (!force && (synced[key] ?? false) === enabled) return true;
 
 	const session = await getApiSession(userId);
 	if (session?.state !== "verified") return false;

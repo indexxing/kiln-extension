@@ -16,6 +16,7 @@
 
 import errorIcon from "@/assets/error.svg";
 import data from "@/public/preferences.json";
+import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
 import type { FeatureId } from "@/utils/featureIds.generated";
 import { sendMessage } from "@/utils/messaging";
@@ -24,6 +25,7 @@ import {
 	_errorLog,
 	_forumFeedbackRedirectBanner,
 	_kilnUpdatesCategory,
+	_sideProjectPromos,
 	_reviewUpvoteThreshold,
 	_savedThemes,
 	_showKilnDisclosures,
@@ -67,7 +69,8 @@ type Tags =
 	| "addon"
 	| "experimental"
 	| "new"
-	| "deprecated";
+	| "deprecated"
+	| "misc";
 
 type NoteType = "warning" | "info" | "secondary";
 
@@ -98,6 +101,70 @@ type SettingData = {
 	chromeOnly?: boolean;
 	requiresAddon?: boolean;
 };
+
+type MiscSettingData = Omit<SettingData, "id"> & { id: string };
+
+const MISC_TAG = "misc";
+
+type MiscPreferenceStore = {
+	get: () => Promise<boolean>;
+	set: (value: boolean) => Promise<void>;
+};
+
+function dismissedNoticeStore(noticeId: string): MiscPreferenceStore {
+	return {
+		get: async () => !(await dismissedNotices.getValue()).includes(noticeId),
+		set: async (value) => {
+			const dismissed = await dismissedNotices.getValue();
+			if (value) {
+				await dismissedNotices.setValue(
+					dismissed.filter((id) => id !== noticeId),
+				);
+			} else if (!dismissed.includes(noticeId)) {
+				await dismissedNotices.setValue([...dismissed, noticeId]);
+			}
+		},
+	};
+}
+
+function itemStore(item: {
+	getValue: () => Promise<boolean>;
+	setValue: (value: boolean) => Promise<void>;
+}): MiscPreferenceStore {
+	return { get: () => item.getValue(), set: (value) => item.setValue(value) };
+}
+
+const MISC_PREFERENCE_STORES: Record<string, MiscPreferenceStore> = {
+	updateNotices: dismissedNoticeStore("update-notices-disabled"),
+	postUpdateNotices: dismissedNoticeStore("post-update-notices-disabled"),
+	showKilnDisclosures: itemStore(_showKilnDisclosures),
+	condensedTabBars: itemStore(_condensedTabBars),
+	textTruncateFix: itemStore(_textTruncateFix),
+	forumFeedbackRedirectBanner: itemStore(_forumFeedbackRedirectBanner),
+	kilnUpdatesCategory: itemStore(_kilnUpdatesCategory),
+	sideProjectPromos: itemStore(_sideProjectPromos),
+};
+
+async function renderMiscPreferences(container: HTMLElement) {
+	const miscPreferences = (
+		data.preferences as unknown as MiscSettingData[]
+	).filter((s) => s.tags.includes(MISC_TAG) && MISC_PREFERENCE_STORES[s.id]);
+	container.innerHTML = "";
+	for (const [i, pref] of miscPreferences.entries()) {
+		const store = MISC_PREFERENCE_STORES[pref.id];
+		const row = document.createElement("div");
+		row.className = `form-check form-switch mb-0${i > 0 ? " mt-2" : ""}`;
+		row.title = pref.desc;
+		row.innerHTML = `
+			<input class="form-check-input" type="checkbox" id="kiln-misc-${pref.id}">
+			<label class="form-check-label small" for="kiln-misc-${pref.id}">${escapeHtml(pref.name)}</label>
+		`;
+		const input = row.querySelector("input")!;
+		input.checked = await store.get();
+		input.addEventListener("change", () => store.set(input.checked));
+		container.appendChild(row);
+	}
+}
 
 function isNewerVersion(latest: string, current: string): boolean {
 	const parse = (v: string) => v.split(".").map(Number);
@@ -391,36 +458,7 @@ export async function kilnSettings() {
 			</div>
 			<div class="card mt-2">
 				<div class="card-header small fw-semibold"><h5 class="mb-0">Misc. Preferences</h5></div>
-				<div class="card-body py-2">
-					<div class="form-check form-switch mb-0">
-						<input class="form-check-input" type="checkbox" id="kiln-update-notices-toggle">
-						<label class="form-check-label small" for="kiln-update-notices-toggle">Show update available banners</label>
-					</div>
-					<div class="form-check form-switch mb-0 mt-2">
-						<input class="form-check-input" type="checkbox" id="kiln-post-update-notices-toggle">
-						<label class="form-check-label small" for="kiln-post-update-notices-toggle">Show "Kiln has updated" banners</label>
-					</div>
-					<div class="form-check form-switch mb-0 mt-2">
-						<input class="form-check-input" type="checkbox" id="kiln-show-disclosures-toggle">
-						<label class="form-check-label small" for="kiln-show-disclosures-toggle">Clearly label every feature as added by Kiln</label>
-					</div>
-					<div class="form-check form-switch mb-0 mt-2">
-						<input class="form-check-input" type="checkbox" id="kiln-condensed-tab-bars-toggle">
-						<label class="form-check-label small" for="kiln-condensed-tab-bars-toggle">Condense tab bars (World Reviews & User Creations Tab)</label>
-					</div>
-					<div class="form-check form-switch mb-0 mt-2">
-						<input class="form-check-input" type="checkbox" id="kiln-text-truncate-fix-toggle">
-						<label class="form-check-label small" for="kiln-text-truncate-fix-toggle">Always show ellipses on truncated text</label>
-					</div>
-					<div class="form-check form-switch mb-0 mt-2">
-						<input class="form-check-input" type="checkbox" id="kiln-forum-feedback-banner-toggle">
-						<label class="form-check-label small" for="kiln-forum-feedback-banner-toggle">Suggest the feedback form when writing a Kiln-related forum post</label>
-					</div>
-					<div class="form-check form-switch mb-0 mt-2">
-						<input class="form-check-input" type="checkbox" id="kiln-updates-category-toggle">
-						<label class="form-check-label small" for="kiln-updates-category-toggle">Show the "Kiln Updates" forum category</label>
-					</div>
-				</div>
+				<div class="card-body py-2" id="kiln-misc-prefs"></div>
 			</div>
 		`;
 
@@ -516,91 +554,7 @@ export async function kilnSettings() {
 
 		initFeedbackTab();
 
-		const toggle = document.getElementById(
-			"kiln-update-notices-toggle",
-		) as HTMLInputElement;
-		const currentDismissed = await dismissedNotices.getValue();
-		toggle.checked = !currentDismissed.includes("update-notices-disabled");
-		toggle.addEventListener("change", async () => {
-			const dismissed = await dismissedNotices.getValue();
-			if (toggle.checked) {
-				await dismissedNotices.setValue(
-					dismissed.filter((id) => id !== "update-notices-disabled"),
-				);
-			} else {
-				if (!dismissed.includes("update-notices-disabled")) {
-					await dismissedNotices.setValue([
-						...dismissed,
-						"update-notices-disabled",
-					]);
-				}
-			}
-		});
-
-		const postUpdateToggle = document.getElementById(
-			"kiln-post-update-notices-toggle",
-		) as HTMLInputElement;
-		postUpdateToggle.checked = !currentDismissed.includes(
-			"post-update-notices-disabled",
-		);
-		postUpdateToggle.addEventListener("change", async () => {
-			const dismissed = await dismissedNotices.getValue();
-			if (postUpdateToggle.checked) {
-				await dismissedNotices.setValue(
-					dismissed.filter((id) => id !== "post-update-notices-disabled"),
-				);
-			} else {
-				if (!dismissed.includes("post-update-notices-disabled")) {
-					await dismissedNotices.setValue([
-						...dismissed,
-						"post-update-notices-disabled",
-					]);
-				}
-			}
-		});
-
-		const showDisclosuresToggle = document.getElementById(
-			"kiln-show-disclosures-toggle",
-		) as HTMLInputElement;
-		showDisclosuresToggle.checked = await _showKilnDisclosures.getValue();
-		showDisclosuresToggle.addEventListener("change", async () => {
-			await _showKilnDisclosures.setValue(showDisclosuresToggle.checked);
-		});
-
-		const condensedTabBarsToggle = document.getElementById(
-			"kiln-condensed-tab-bars-toggle",
-		) as HTMLInputElement;
-		condensedTabBarsToggle.checked = await _condensedTabBars.getValue();
-		condensedTabBarsToggle.addEventListener("change", async () => {
-			await _condensedTabBars.setValue(condensedTabBarsToggle.checked);
-		});
-
-		const textTruncateFixToggle = document.getElementById(
-			"kiln-text-truncate-fix-toggle",
-		) as HTMLInputElement;
-		textTruncateFixToggle.checked = await _textTruncateFix.getValue();
-		textTruncateFixToggle.addEventListener("change", async () => {
-			await _textTruncateFix.setValue(textTruncateFixToggle.checked);
-		});
-
-		const forumFeedbackBannerToggle = document.getElementById(
-			"kiln-forum-feedback-banner-toggle",
-		) as HTMLInputElement;
-		forumFeedbackBannerToggle.checked =
-			await _forumFeedbackRedirectBanner.getValue();
-		forumFeedbackBannerToggle.addEventListener("change", async () => {
-			await _forumFeedbackRedirectBanner.setValue(
-				forumFeedbackBannerToggle.checked,
-			);
-		});
-
-		const updatesCategoryToggle = document.getElementById(
-			"kiln-updates-category-toggle",
-		) as HTMLInputElement;
-		updatesCategoryToggle.checked = await _kilnUpdatesCategory.getValue();
-		updatesCategoryToggle.addEventListener("change", async () => {
-			await _kilnUpdatesCategory.setValue(updatesCategoryToggle.checked);
-		});
+		await renderMiscPreferences(document.getElementById("kiln-misc-prefs")!);
 
 		const notesContainer = document.getElementById("kiln-about-notices")!;
 		notesContainer.innerHTML = "";
@@ -648,6 +602,7 @@ export async function kilnSettings() {
 		const categories = data.categories as CategoryData[];
 		const usedTags = new Set(
 			(data.preferences as SettingData[]).flatMap((s) =>
+				s.tags.includes(MISC_TAG) ||
 				s.hide ||
 				remotelyHidden(s.id) ||
 				(mobile && s.desktopOnly) ||
@@ -709,6 +664,7 @@ export async function kilnSettings() {
 
 		for (const setting of sortedPreferences) {
 			if (
+				setting.tags.includes(MISC_TAG) ||
 				setting.hide ||
 				remotelyHidden(setting.id) ||
 				(mobile && setting.desktopOnly)
@@ -1191,12 +1147,16 @@ export async function kilnSettings() {
 
 		function renderCategoryTiles() {
 			categoryListEl.innerHTML = "";
+			const uniqueFeatureIds = new Set<string>();
 			for (const tag of groupOrder) {
 				const cat = categoryMap[tag];
 				const rows = [
 					...Array.from(newGroupBodies[tag].children),
 					...Array.from(groupBodies[tag].children),
 				] as HTMLElement[];
+				for (const row of rows) {
+					uniqueFeatureIds.add(row.dataset.settingId || row.id);
+				}
 				const tile = document.createElement("div");
 				tile.className = "card mb-2";
 				tile.style.cursor = "pointer";
@@ -1219,6 +1179,10 @@ export async function kilnSettings() {
 				tile.addEventListener("click", () => renderCategoryDetail(tag as Tags));
 				categoryListEl.appendChild(tile);
 			}
+			const total = document.createElement("div");
+			total.className = "text-muted small fw-light text-center mt-3";
+			total.textContent = `${uniqueFeatureIds.size} features, suggest one and it'll likely get added!`;
+			categoryListEl.appendChild(total);
 		}
 
 		function renderCategoryList() {
@@ -1947,6 +1911,14 @@ async function initSyncTab() {
 		!!user &&
 		!isBanned &&
 		sessions.some((s) => s.userId === user.userId && s.state === "verified");
+	let isOnProbation = false;
+	if (isLinked && user) {
+		const sessionResult = await sendMessage("getApiSession", user.userId);
+		isOnProbation =
+			sessionResult.ok &&
+			sessionResult.data.data.state === "verified" &&
+			sessionResult.data.data.probation === true;
+	}
 
 	const addonReleased = getFlag(config.flags, "general.addon.released");
 
@@ -1962,7 +1934,7 @@ async function initSyncTab() {
 		.map(
 			(f, i) => `
 		<div class="d-flex align-items-start gap-2 px-3 py-2${i < linkedFeatures.length - 1 ? " border-bottom border-secondary" : ""}">
-			<i class="fas fa-${isLinked ? "check-circle text-success" : "lock text-muted"}" style="font-size:0.75rem;flex-shrink:0;margin-top:3px;"></i>
+			<i class="fas fa-${isLinked && !isOnProbation ? "check-circle text-success" : "lock text-muted"}" style="font-size:0.75rem;flex-shrink:0;margin-top:3px;"></i>
 			<div>
 				<div class="small fw-semibold">${f.name}</div>
 				<div class="text-muted" style="font-size:0.75rem;">${f.desc}</div>
@@ -1974,15 +1946,19 @@ async function initSyncTab() {
 
 	const statusIcon = isBanned
 		? `<i class="fas fa-ban text-danger" style="font-size:1.4rem;flex-shrink:0;"></i>`
-		: isLinked
-			? `<i class="fas fa-check-circle text-success" style="font-size:1.4rem;flex-shrink:0;"></i>`
-			: `<i class="fas fa-times-circle text-danger" style="font-size:1.4rem;flex-shrink:0;"></i>`;
+		: isOnProbation
+			? `<i class="fas fa-hourglass-half text-warning" style="font-size:1.4rem;flex-shrink:0;"></i>`
+			: isLinked
+				? `<i class="fas fa-check-circle text-success" style="font-size:1.4rem;flex-shrink:0;"></i>`
+				: `<i class="fas fa-times-circle text-danger" style="font-size:1.4rem;flex-shrink:0;"></i>`;
 	const statusName = user ? user.username : "Not logged in";
 	const statusDesc = isBanned
 		? "Banned from Kiln. This account can't be linked again."
-		: isLinked
-			? "Linked to Kiln! Sync features are available."
-			: "Not linked to Kiln. Link your account to unlock additional features.";
+		: isOnProbation
+			? "Linked to Kiln, pending review. Sync features unlock once your account is approved."
+			: isLinked
+				? "Linked to Kiln! Sync features are available."
+				: "Not linked to Kiln. Link your account to unlock additional features.";
 	const statusBtn = isBanned
 		? `<button class="btn btn-outline-danger btn-sm flex-shrink-0" disabled>Banned</button>`
 		: isLinked
@@ -2000,9 +1976,21 @@ async function initSyncTab() {
 		</div>`
 			: "";
 
-	const featuresHeader = isLinked
-		? "Unlocked Features"
-		: "Features Requiring a Linked Account";
+	const probationNotice = isOnProbation
+		? `
+		<div class="alert border-warning d-flex align-items-start gap-3 mb-2">
+			<i class="fas fa-hourglass-half text-warning" style="font-size:1.4rem;flex-shrink:0;margin-top:2px;"></i>
+			<div>
+				<div class="fw-semibold">Your account is awaiting review</div>
+				<div class="small text-muted mt-1">New accounts are being manually reviewed before they can use Kiln's sync features. Yours is in the queue and will unlock as soon as it's approved. Join the Discord if you'd like to know when.</div>
+			</div>
+		</div>`
+		: "";
+
+	const featuresHeader =
+		isLinked && !isOnProbation
+			? "Unlocked Features"
+			: "Features Requiring a Linked Account";
 
 	const sectionOpen = (id: string, title: string) => `
 		<div class="card mb-2">
@@ -2017,6 +2005,7 @@ async function initSyncTab() {
 
 	container.innerHTML = `
 		${linksDisabledNotice}
+		${probationNotice}
 		${sectionOpen("kiln-sync-account", "Linked Account")}
 		<div class="card mb-2">
 			<div class="card-body d-flex align-items-center gap-3">
@@ -2614,6 +2603,15 @@ function initDebugTab(container: HTMLElement) {
 	] as const;
 	const SYNC_QUOTA = 102400;
 	const LOCAL_QUOTA = 10485760;
+	const OUTPUT_STYLE =
+		"display:none;max-height:220px;overflow:auto;font-size:0.72rem;";
+
+	type Action = {
+		id: string;
+		label: string;
+		variant?: "danger" | "warning" | "secondary";
+		run: (btn: HTMLElement) => void | Promise<void>;
+	};
 
 	function formatBytes(bytes: number): string {
 		if (bytes === 0) return "0 B";
@@ -2622,93 +2620,327 @@ function initDebugTab(container: HTMLElement) {
 		return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 	}
 
-	container.innerHTML = `
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold d-flex justify-content-between align-items-center">
-					<span>Storage</span>
-					<button id="kd-refresh-storage" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Refresh sizes">
-						<i class="fas fa-sync-alt" style="font-size:0.75rem;"></i>
-					</button>
-				</div>
-				<div class="card-body pb-2" id="kd-storage-body">
-					<p class="text-muted small mb-0">Loading…</p>
+	function toggle(preId: string, json: unknown) {
+		const el = document.getElementById(preId)!;
+		if (el.style.display === "none") {
+			el.textContent = JSON.stringify(json, null, 2);
+			el.style.display = "block";
+		} else {
+			el.style.display = "none";
+		}
+	}
+
+	function flash(btn: HTMLElement, label: string) {
+		const orig = btn.innerHTML;
+		btn.innerHTML = label;
+		btn.setAttribute("disabled", "");
+		setTimeout(() => {
+			btn.innerHTML = orig;
+			btn.removeAttribute("disabled");
+		}, 1500);
+	}
+
+	function actionButton(action: Action) {
+		return `<button id="kd-${action.id}" class="btn btn-sm btn-outline-${action.variant ?? "secondary"}">${action.label}</button>`;
+	}
+
+	function card(
+		title: string,
+		bodyHtml: string,
+		options: { headerExtra?: string; outId?: string } = {},
+	) {
+		return `
+			<div class="col-12">
+				<div class="card border-secondary">
+					<div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+						<span>${title}</span>${options.headerExtra ?? ""}
+					</div>
+					${bodyHtml}
+					${options.outId ? `<pre id="${options.outId}" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="${OUTPUT_STYLE}"></pre>` : ""}
 				</div>
 			</div>
-		</div>
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold">Remote Config</div>
-				<div class="card-body d-flex gap-2 flex-wrap">
-					<button id="kd-view-config" class="btn btn-sm btn-outline-secondary">Fetch &amp; View</button>
-				</div>
-				<pre id="kd-config-out" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="display:none;max-height:220px;overflow:auto;font-size:0.72rem;"></pre>
-			</div>
-		</div>
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold">Cache</div>
-				<div class="card-body d-flex gap-2 flex-wrap">
-					<button id="kd-view-cache-meta" class="btn btn-sm btn-outline-secondary">View Meta</button>
-					<button id="kd-clear-cache" class="btn btn-sm btn-outline-danger">Clear</button>
-				</div>
-				<pre id="kd-cache-out" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="display:none;max-height:220px;overflow:auto;font-size:0.72rem;"></pre>
-			</div>
-		</div>
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold">Sessions</div>
-				<div class="card-body d-flex gap-2 flex-wrap">
-					<button id="kd-view-sessions" class="btn btn-sm btn-outline-secondary">View</button>
-					<button id="kd-clear-sessions" class="btn btn-sm btn-outline-danger">Clear</button>
-				</div>
-				<pre id="kd-sessions-out" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="display:none;max-height:220px;overflow:auto;font-size:0.72rem;"></pre>
-			</div>
-		</div>
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold">Kiln Ban</div>
-				<div class="card-body d-flex gap-2 flex-wrap align-items-center">
-					<input id="kd-ban-reason" type="text" class="form-control form-control-sm" style="max-width:260px;" placeholder="Reason (optional)" value="Spamming world reviews" />
-					<button id="kd-simulate-ban" class="btn btn-sm btn-outline-danger">Simulate Ban</button>
-					<button id="kd-clear-ban" class="btn btn-sm btn-outline-secondary">Clear Ban</button>
-					<button id="kd-view-bans" class="btn btn-sm btn-outline-secondary">View</button>
-				</div>
-				<pre id="kd-bans-out" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="display:none;max-height:220px;overflow:auto;font-size:0.72rem;"></pre>
-			</div>
-		</div>
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold">Preferences</div>
-				<div class="card-body d-flex gap-2 flex-wrap">
-					<button id="kd-view-prefs" class="btn btn-sm btn-outline-secondary">View</button>
-					<button id="kd-reset-prefs" class="btn btn-sm btn-outline-danger">Reset to Defaults</button>
-				</div>
-				<pre id="kd-prefs-out" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="display:none;max-height:220px;overflow:auto;font-size:0.72rem;"></pre>
-			</div>
-		</div>
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold">Dismissed Notices</div>
-				<div class="card-body d-flex gap-2 flex-wrap">
-					<button id="kd-view-dismissed" class="btn btn-sm btn-outline-secondary">View</button>
-					<button id="kd-reset-dismissed" class="btn btn-sm btn-outline-warning">Reset</button>
-				</div>
-				<pre id="kd-dismissed-out" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="display:none;max-height:220px;overflow:auto;font-size:0.72rem;"></pre>
-			</div>
-		</div>
-		<div class="col-12">
-			<div class="card border-secondary">
-				<div class="card-header fw-semibold">Error Log</div>
-				<div class="card-body d-flex gap-2 flex-wrap">
-					<button id="kd-view-errors" class="btn btn-sm btn-outline-secondary">View</button>
-					<button id="kd-clear-errors" class="btn btn-sm btn-outline-danger">Clear</button>
-					<button id="kd-throw-test-error" class="btn btn-sm btn-outline-warning">Throw Test Error</button>
-				</div>
-				<pre id="kd-errors-out" class="mx-3 mb-3 p-2 rounded bg-black text-success" style="display:none;max-height:220px;overflow:auto;font-size:0.72rem;"></pre>
-			</div>
-		</div>
-	`;
+		`;
+	}
+
+	function actionButtons(actions: Action[]) {
+		for (const action of actions) {
+			bindings.push(() =>
+				document
+					.getElementById(`kd-${action.id}`)!
+					.addEventListener("click", (e) =>
+						action.run(e.currentTarget as HTMLElement),
+					),
+			);
+		}
+		return actions.map(actionButton).join("");
+	}
+
+	function actionCard(
+		title: string,
+		outId: string | null,
+		actions: Action[],
+		extraHtml = "",
+	) {
+		return card(
+			title,
+			`<div class="card-body d-flex gap-2 flex-wrap align-items-center">${extraHtml}${actionButtons(actions)}</div>`,
+			{ outId: outId ?? undefined },
+		);
+	}
+
+	function groupCard(
+		title: string,
+		rows: { label: string; outId: string; actions: Action[] }[],
+	) {
+		const body = rows
+			.map(
+				(row, i) => `
+					<div class="px-3 py-2${i < rows.length - 1 ? " border-bottom" : ""}">
+						<div class="d-flex gap-2 flex-wrap align-items-center">
+							<span class="small text-muted me-auto">${row.label}</span>
+							${actionButtons(row.actions)}
+						</div>
+						<pre id="${row.outId}" class="mt-2 mb-0 p-2 rounded bg-black text-success" style="${OUTPUT_STYLE}"></pre>
+					</div>`,
+			)
+			.join("");
+		return card(title, `<div class="card-body p-0">${body}</div>`);
+	}
+
+	const bindings: (() => void)[] = [];
+
+	const mode = import.meta.env.MODE;
+	const isDev = mode === "development";
+	const endpointRows = Object.entries(endpoints)
+		.map(
+			([key, url]) => `
+				<tr>
+					<td style="font-size:0.8rem;white-space:nowrap;"><code>${escapeHtml(key)}</code></td>
+					<td style="font-size:0.78rem;word-break:break-all;">${escapeHtml(url)}</td>
+				</tr>`,
+		)
+		.join("");
+	const sections = [
+		card(
+			"API Endpoints",
+			`<div class="card-body pb-2">
+				<table class="table table-sm mb-0">
+					<tbody>${endpointRows}</tbody>
+				</table>
+			</div>`,
+			{
+				headerExtra: `<span class="badge ${isDev ? "bg-warning text-dark" : "bg-success"}">${isDev ? "dev build" : "prod build"} · ${escapeHtml(mode)}</span>`,
+			},
+		),
+		card(
+			"Storage",
+			'<div class="card-body pb-2" id="kd-storage-body"><p class="text-muted small mb-0">Loading…</p></div>',
+			{
+				headerExtra:
+					'<button id="kd-refresh-storage" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Refresh sizes"><i class="fas fa-sync-alt" style="font-size:0.75rem;"></i></button>',
+			},
+		),
+		groupCard("Data", [
+			{
+				label: "Remote Config",
+				outId: "kd-config-out",
+				actions: [
+					{
+						id: "view-config",
+						label: "Fetch &amp; View",
+						run: async () => toggle("kd-config-out", await getConfig()),
+					},
+				],
+			},
+			{
+				label: "Preferences",
+				outId: "kd-prefs-out",
+				actions: [
+					{
+						id: "view-prefs",
+						label: "View",
+						run: async () =>
+							toggle("kd-prefs-out", await preferences.getPreferences()),
+					},
+					{
+						id: "reset-prefs",
+						label: "Reset to Defaults",
+						variant: "danger",
+						run: async (btn) => {
+							await preferences.setValue(preferences.fallback);
+							flash(btn, "Reset!");
+							loadStorageOverview();
+						},
+					},
+				],
+			},
+			{
+				label: "Cache",
+				outId: "kd-cache-out",
+				actions: [
+					{
+						id: "view-cache-meta",
+						label: "View Meta",
+						run: async () =>
+							toggle(
+								"kd-cache-out",
+								(await cache.getMeta()) as Record<string, unknown>,
+							),
+					},
+					{
+						id: "clear-cache",
+						label: "Clear",
+						variant: "danger",
+						run: async (btn) => {
+							await cache.setValue(cache.fallback);
+							await cache.removeMeta();
+							flash(btn, "Cleared!");
+							loadStorageOverview();
+						},
+					},
+				],
+			},
+			{
+				label: "Sessions",
+				outId: "kd-sessions-out",
+				actions: [
+					{
+						id: "view-sessions",
+						label: "View",
+						run: async () => {
+							const sessions = await apiSessions.getValue();
+							const mask = (token?: string) =>
+								token ? `${token.slice(0, 8)}…` : undefined;
+							toggle(
+								"kd-sessions-out",
+								sessions.map((s) => ({
+									...s,
+									accessToken: mask(s.accessToken),
+									refreshToken: mask(s.refreshToken),
+									verificationToken: mask(s.verificationToken),
+								})),
+							);
+						},
+					},
+					{
+						id: "clear-sessions",
+						label: "Clear",
+						variant: "danger",
+						run: async (btn) => {
+							await apiSessions.setValue([]);
+							flash(btn, "Cleared!");
+							loadStorageOverview();
+						},
+					},
+				],
+			},
+			{
+				label: "Dismissed Notices",
+				outId: "kd-dismissed-out",
+				actions: [
+					{
+						id: "view-dismissed",
+						label: "View",
+						run: async () =>
+							toggle("kd-dismissed-out", await dismissedNotices.getValue()),
+					},
+					{
+						id: "reset-dismissed",
+						label: "Reset",
+						variant: "warning",
+						run: async (btn) => {
+							await dismissedNotices.setValue([]);
+							flash(btn, "Reset!");
+							loadStorageOverview();
+						},
+					},
+				],
+			},
+		]),
+		actionCard(
+			"Kiln Ban",
+			"kd-bans-out",
+			[
+				{
+					id: "simulate-ban",
+					label: "Simulate Ban",
+					variant: "danger",
+					run: async () => {
+						const user = await getUserDetails();
+						if (!user) return;
+						const reason =
+							(
+								document.getElementById("kd-ban-reason") as HTMLInputElement
+							).value.trim() || null;
+						const bans = await kilnBans.getValue();
+						await kilnBans.setValue([
+							...bans.filter((b) => b.userId !== user.userId),
+							{
+								userId: user.userId,
+								reason,
+								bannedAt: new Date().toISOString(),
+							},
+						]);
+						const dismissed = await dismissedNotices.getValue();
+						await dismissedNotices.setValue(
+							dismissed.filter((id) => id !== `kiln-ban-${user.userId}`),
+						);
+						location.reload();
+					},
+				},
+				{
+					id: "clear-ban",
+					label: "Clear Ban",
+					run: async () => {
+						const user = await getUserDetails();
+						if (!user) return;
+						const bans = await kilnBans.getValue();
+						await kilnBans.setValue(
+							bans.filter((b) => b.userId !== user.userId),
+						);
+						location.reload();
+					},
+				},
+				{
+					id: "view-bans",
+					label: "View",
+					run: async () => toggle("kd-bans-out", await kilnBans.getValue()),
+				},
+			],
+			'<input id="kd-ban-reason" type="text" class="form-control form-control-sm" style="max-width:260px;" placeholder="Reason (optional)" value="Spamming world reviews" />',
+		),
+		actionCard("Error Log", "kd-errors-out", [
+			{
+				id: "view-errors",
+				label: "View",
+				run: async () => toggle("kd-errors-out", await _errorLog.getValue()),
+			},
+			{
+				id: "clear-errors",
+				label: "Clear",
+				variant: "danger",
+				run: async (btn) => {
+					await _errorLog.setValue([]);
+					flash(btn, "Cleared!");
+					loadStorageOverview();
+				},
+			},
+			{
+				id: "throw-test-error",
+				label: "Throw Test Error",
+				variant: "warning",
+				run: (btn) => {
+					flash(btn, "Thrown!");
+					setTimeout(() => {
+						throw new Error("[Kiln] Debug test error");
+					}, 0);
+				},
+			},
+		]),
+	];
+
+	container.innerHTML = sections.join("");
+	for (const bind of bindings) bind();
 
 	async function loadStorageOverview() {
 		const body = document.getElementById("kd-storage-body")!;
@@ -2825,165 +3057,6 @@ function initDebugTab(container: HTMLElement) {
 	document
 		.getElementById("kd-refresh-storage")!
 		.addEventListener("click", loadStorageOverview);
-
-	function toggle(preId: string, json: unknown) {
-		const el = document.getElementById(preId)!;
-		if (el.style.display === "none") {
-			el.textContent = JSON.stringify(json, null, 2);
-			el.style.display = "block";
-		} else {
-			el.style.display = "none";
-		}
-	}
-
-	function flash(btn: HTMLElement, label: string) {
-		const orig = btn.innerHTML;
-		btn.innerHTML = label;
-		btn.setAttribute("disabled", "");
-		setTimeout(() => {
-			btn.innerHTML = orig;
-			btn.removeAttribute("disabled");
-		}, 1500);
-	}
-
-	document
-		.getElementById("kd-clear-cache")!
-		.addEventListener("click", async (e) => {
-			await cache.setValue(cache.fallback);
-			await cache.removeMeta();
-			flash(e.currentTarget as HTMLElement, "Cleared!");
-			loadStorageOverview();
-		});
-
-	document
-		.getElementById("kd-view-cache-meta")!
-		.addEventListener("click", async () => {
-			toggle(
-				"kd-cache-out",
-				(await cache.getMeta()) as Record<string, unknown>,
-			);
-		});
-
-	document
-		.getElementById("kd-view-sessions")!
-		.addEventListener("click", async () => {
-			const sessions = await apiSessions.getValue();
-			const masked = sessions.map((s) => ({
-				...s,
-				accessToken: s.accessToken
-					? `${s.accessToken.slice(0, 8)}…`
-					: undefined,
-				refreshToken: s.refreshToken
-					? `${s.refreshToken.slice(0, 8)}…`
-					: undefined,
-				verificationToken: s.verificationToken
-					? `${s.verificationToken.slice(0, 8)}…`
-					: undefined,
-			}));
-			toggle("kd-sessions-out", masked);
-		});
-
-	document
-		.getElementById("kd-clear-sessions")!
-		.addEventListener("click", async (e) => {
-			await apiSessions.setValue([]);
-			flash(e.currentTarget as HTMLElement, "Cleared!");
-			loadStorageOverview();
-		});
-
-	document
-		.getElementById("kd-simulate-ban")!
-		.addEventListener("click", async () => {
-			const user = await getUserDetails();
-			if (!user) return;
-			const reason =
-				(
-					document.getElementById("kd-ban-reason") as HTMLInputElement
-				).value.trim() || null;
-			const bans = await kilnBans.getValue();
-			await kilnBans.setValue([
-				...bans.filter((b) => b.userId !== user.userId),
-				{ userId: user.userId, reason, bannedAt: new Date().toISOString() },
-			]);
-			const dismissed = await dismissedNotices.getValue();
-			await dismissedNotices.setValue(
-				dismissed.filter((id) => id !== `kiln-ban-${user.userId}`),
-			);
-			location.reload();
-		});
-
-	document
-		.getElementById("kd-clear-ban")!
-		.addEventListener("click", async () => {
-			const user = await getUserDetails();
-			if (!user) return;
-			const bans = await kilnBans.getValue();
-			await kilnBans.setValue(bans.filter((b) => b.userId !== user.userId));
-			location.reload();
-		});
-
-	document
-		.getElementById("kd-view-bans")!
-		.addEventListener("click", async () => {
-			toggle("kd-bans-out", await kilnBans.getValue());
-		});
-
-	document
-		.getElementById("kd-view-prefs")!
-		.addEventListener("click", async () => {
-			toggle("kd-prefs-out", await preferences.getPreferences());
-		});
-
-	document
-		.getElementById("kd-reset-prefs")!
-		.addEventListener("click", async (e) => {
-			await preferences.setValue(preferences.fallback);
-			flash(e.currentTarget as HTMLElement, "Reset!");
-			loadStorageOverview();
-		});
-
-	document
-		.getElementById("kd-view-dismissed")!
-		.addEventListener("click", async () => {
-			toggle("kd-dismissed-out", await dismissedNotices.getValue());
-		});
-
-	document
-		.getElementById("kd-reset-dismissed")!
-		.addEventListener("click", async (e) => {
-			await dismissedNotices.setValue([]);
-			flash(e.currentTarget as HTMLElement, "Reset!");
-			loadStorageOverview();
-		});
-
-	document
-		.getElementById("kd-view-config")!
-		.addEventListener("click", async () => {
-			toggle("kd-config-out", await getConfig());
-		});
-
-	document
-		.getElementById("kd-view-errors")!
-		.addEventListener("click", async () => {
-			toggle("kd-errors-out", await _errorLog.getValue());
-		});
-
-	document
-		.getElementById("kd-clear-errors")!
-		.addEventListener("click", async (e) => {
-			await _errorLog.setValue([]);
-			flash(e.currentTarget as HTMLElement, "Cleared!");
-			loadStorageOverview();
-		});
-
-	document
-		.getElementById("kd-throw-test-error")!
-		.addEventListener("click", (e) => {
-			flash(e.currentTarget as HTMLElement, "Thrown!");
-			setTimeout(() => {
-				throw new Error("[Kiln] Debug test error");
-			}, 0);
-		});
 }
 
 function openProfileThemeEffectsModal(

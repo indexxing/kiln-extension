@@ -47,6 +47,12 @@
 			"name": "Deprecated",
 			"description": "Features that are on their way out and will be removed in a future update.",
 			"icon": "fas fa-triangle-exclamation"
+		},
+		{
+			"id": "misc",
+			"name": "Misc.",
+			"description": "Small preferences that live in the About tab instead of the Preferences tab.",
+			"icon": "fas fa-sliders"
 		}
 	],
 	"preferences": [
@@ -1355,24 +1361,16 @@
 			"name": "World Reviews",
 			"desc": "Rate a world out of 5 stars, and even offer a short text review. You can also view what other Kiln users think about the same world!",
 			"id": "detailedPlaceReviews",
-			"defaultEnabled": true,
 			"requiresSync": true,
 			"notes": [
 				{
-					"type": "info",
-					"text": "You need to have at least 5 minutes of playtime in a world to review it."
-				},
-				{
-					"type": "info",
-					"text": "Reviews are only visible to other Kiln users."
-				},
-				{
 					"type": "warning",
-					"text": "Polytoria is planning on implementing their own version of world reviews. When that happens, you *should* be able to easily migrate all of your Kiln reviews to the official system."
+					"text": "This feature was deprecated because Polytoria now has its own world reviews."
 				}
 			],
 			"tags": [
-				"social"
+				"social",
+				"deprecated"
 			]
 		},
 		{
@@ -1999,7 +1997,6 @@
 			"id": "guildCreationsTab",
 			"defaultEnabled": true,
 			"tags": [
-				"new",
 				"utility",
 				"development"
 			]
@@ -2017,9 +2014,7 @@
 					"default": false
 				}
 			],
-			"tags": [
-				"new"
-			]
+			"tags": []
 		},
 		{
 			"name": "Command Palette Search",
@@ -2032,7 +2027,6 @@
 				}
 			],
 			"tags": [
-				"new",
 				"utility"
 			]
 		},
@@ -2053,7 +2047,6 @@
 				}
 			],
 			"tags": [
-				"new",
 				"social"
 			]
 		},
@@ -2068,9 +2061,7 @@
 					"text": "Results are provided by PolyTrack. Thank you to them for allowing Kiln to pull from their data <3"
 				}
 			],
-			"tags": [
-				"new"
-			]
+			"tags": []
 		},
 		{
 			"name": "Editing Status on Profiles",
@@ -2120,11 +2111,11 @@
 			"notes": [
 				{
 					"type": "info",
-					"text": "Requires a linked Kiln account in good standing. Both people in a conversation need to have this feature turned on."
+					"text": "Requires a linked Kiln account in good standing. Both people in a conversation need to have this feature turned on. The first message you send to someone is a request they can accept or decline."
 				},
 				{
 					"type": "warning",
-					"text": "Messages are stored by Kiln and may be reviewed by moderators if they are flagged or reported."
+					"text": "Messages are stored by Kiln and may be reviewed if they are flagged or reported."
 				}
 			],
 			"tags": [
@@ -2168,7 +2159,6 @@
 				}
 			],
 			"tags": [
-				"new",
 				"utility",
 				"economy"
 			]
@@ -2185,7 +2175,6 @@
 				}
 			],
 			"tags": [
-				"new",
 				"utility",
 				"economy"
 			]
@@ -2196,7 +2185,6 @@
 			"id": "toolboxPageJump",
 			"defaultEnabled": true,
 			"tags": [
-				"new",
 				"utility",
 				"development"
 			]
@@ -2216,7 +2204,169 @@
 			"tags": [
 				"new",
 				"utility",
-				"development"
+				"development",
+				"experimental"
+			]
+		},
+		{
+			"name": "Pronouns on Profiles",
+			"desc": "Bring Woke 3.0 back and display your pronouns simply in the \"Info\" section on your profile above your username, next to usernames on the Users pages, and on author cards in forum posts.",
+			"id": "pronouns",
+			"defaultEnabled": true,
+			"requiresSync": true,
+			"tags": [
+				"new",
+				"social"
+			]
+		},
+		{
+			"name": "Recommended Worlds",
+			"desc": "n/a",
+			"id": "placeRecommendations",
+			"defaultEnabled": true,
+			"config": [
+				{
+					"type": "select",
+					"subsetting": "popularity",
+					"default": "balanced",
+					"options": [
+						{
+							"value": "lesserKnown",
+							"label": "Favor lesser-known worlds"
+						},
+						{
+							"value": "balanced",
+							"label": "Balance popular and lesser-known worlds"
+						},
+						{
+							"value": "popular",
+							"label": "Favor popular worlds"
+						}
+					]
+				},
+				{
+					"type": "select",
+					"subsetting": "newness",
+					"default": "slight",
+					"options": [
+						{
+							"value": "strong",
+							"label": "Strongly favor new worlds"
+						},
+						{
+							"value": "slight",
+							"label": "Slightly favor new worlds"
+						},
+						{
+							"value": "none",
+							"label": "Don't favor new worlds"
+						}
+					]
+				},
+				{
+					"type": "check",
+					"subsetting": "safePicks",
+					"label": "Mix in a few well-known worlds",
+					"default": true
+				}
+			],
+			"tags": [
+				"new",
+				"utility"
+			],
+			"hide": true
+		},
+		{
+			"name": "Trade Templates",
+			"desc": "Save the trades you send often into a few slots and load them back onto the trade page in one click.",
+			"id": "tradeTemplates",
+			"defaultEnabled": true,
+			"tags": [
+				"new",
+				"economy"
+			]
+		},
+		{
+			"name": "Improved Official Profile Themes",
+			"desc": "Refreshed versions of Polytoria's official profile themes that fix outdated styling and cover newer profile elements like the secondary navbar, status bubble and horizontal scrollbars.",
+			"id": "improvedOfficialProfileThemes",
+			"defaultEnabled": true,
+			"tags": [
+				"new",
+				"expression"
+			]
+		},
+		{
+			"name": "Show update available banners",
+			"desc": "Show a banner on Polytoria when a new version of Kiln is available.",
+			"id": "updateNotices",
+			"defaultEnabled": true,
+			"tags": [
+				"misc"
+			]
+		},
+		{
+			"name": "Show \"Kiln has updated\" banners",
+			"desc": "Show a banner after Kiln updates to a new version.",
+			"id": "postUpdateNotices",
+			"defaultEnabled": true,
+			"tags": [
+				"misc"
+			]
+		},
+		{
+			"name": "Clearly label every feature as added by Kiln",
+			"desc": "Mark every element Kiln adds to a page so it is clear it did not come from Polytoria.",
+			"id": "showKilnDisclosures",
+			"defaultEnabled": false,
+			"tags": [
+				"misc"
+			]
+		},
+		{
+			"name": "Condense tab bars (World Reviews & User Creations Tab)",
+			"desc": "Use tighter tab bars on world review and user creations tabs.",
+			"id": "condensedTabBars",
+			"defaultEnabled": true,
+			"tags": [
+				"misc"
+			]
+		},
+		{
+			"name": "Always show ellipses on truncated text",
+			"desc": "Show an ellipsis wherever text is cut off.",
+			"id": "textTruncateFix",
+			"defaultEnabled": false,
+			"tags": [
+				"misc"
+			]
+		},
+		{
+			"name": "Suggest the feedback form when writing a Kiln-related forum post",
+			"desc": "Show a banner pointing to the feedback form when a forum post mentions Kiln.",
+			"id": "forumFeedbackRedirectBanner",
+			"defaultEnabled": true,
+			"tags": [
+				"misc"
+			]
+		},
+		{
+			"name": "Show the \"Kiln Updates\" forum category",
+			"desc": "Show Kiln's own updates category on the forum.",
+			"id": "kilnUpdatesCategory",
+			"defaultEnabled": true,
+			"tags": [
+				"misc"
+			]
+		},
+		{
+			"name": "Show promotions for Index's side projects",
+			"desc": "Show links and cards promoting Index's other projects, such as the Lumen docs button on the Creations page, the Cairn card on guild creation pages, and a promo card on Index's Cairn and Lumen forum posts.",
+			"id": "sideProjectPromos",
+			"defaultEnabled": true,
+			"tags": [
+				"misc",
+				"new"
 			]
 		}
 	]

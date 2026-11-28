@@ -83,6 +83,13 @@ export interface ProtocolMap {
 	): Promise<Result<PolyTrack.ForumSearchApi>>;
 	getForumReplyRedirect(replyId: number): Promise<Result<string>>;
 	showHiddenCategoryAlert(): void;
+	pickTradeTemplateItems(
+		groups: {
+			side: "yours" | "theirs";
+			image: string;
+			options: { inventoryId: number; serial: string | null }[];
+		}[],
+	): Promise<Result<number[] | null>>;
 	getFeedSearch(
 		filters: FeedSearchFilters,
 	): Promise<Result<PolyTrack.FeedSearchApi>>;
@@ -243,6 +250,15 @@ export interface ProtocolMap {
 		timezone: string;
 	}): Promise<Result<{ success: boolean }>>;
 	clearUserTimezone(userId: number): Promise<Result<{ success: boolean }>>;
+	getUserPronouns(userId: number): Promise<Result<Extension.UserPronounsApi>>;
+	setUserPronouns(data: {
+		userId: number;
+		pronouns: string;
+	}): Promise<Result<{ success: boolean }>>;
+	clearUserPronouns(userId: number): Promise<Result<{ success: boolean }>>;
+	showPronounsPrompt(data: {
+		currentPronouns: string | null;
+	}): Promise<Result<string | null>>;
 	getUserEditingStatus(
 		userId: number,
 	): Promise<Result<Extension.UserEditingStatusApi>>;
@@ -535,6 +551,13 @@ export interface ProtocolMap {
 	getPlaceAiDisclosures(
 		placeId: number,
 	): Promise<Result<Extension.PlaceAiDisclosuresApi>>;
+	getPlaceRecommendations(data: {
+		placeId: number;
+		userId: number | null;
+		limit: number;
+		/** ranking overrides from the viewer's preferences; omitted = API defaults */
+		ranking?: { alpha?: number; beta?: number; novelShare?: number };
+	}): Promise<Result<Extension.PlaceRecommendationsApi>>;
 	getPlaceAiDisclosuresBatch(
 		placeIds: number[],
 	): Promise<Result<Extension.PlaceAiDisclosuresBatchApi>>;
@@ -591,6 +614,14 @@ export interface ProtocolMap {
 	getDirectConversations(
 		userId: number,
 	): Promise<Result<Extension.DirectConversationsApi>>;
+	getDirectRequests(
+		userId: number,
+	): Promise<Result<Extension.DirectRequestsApi>>;
+	respondDirectRequest(data: {
+		userId: number;
+		partnerId: number;
+		accept: boolean;
+	}): Promise<Result<null>>;
 	getDirectMessages(data: {
 		userId: number;
 		partnerId: number;
@@ -668,6 +699,10 @@ export interface ProtocolMap {
 
 	getAvatarHashes(userIds: number[]): Promise<Result<Record<string, string>>>;
 
+	getUsernames(userIds: number[]): Promise<Result<Record<string, string>>>;
+
+	getUsersPronouns(userIds: number[]): Promise<Result<Record<string, string>>>;
+
 	showSecurityKeyRenamePrompt(data: {
 		currentName: string;
 	}): Promise<Result<string | null>>;
@@ -698,12 +733,27 @@ export interface ProtocolMap {
 		description: string;
 		changelog?: string;
 		content: string;
+		thumbnail?: string;
+	}): Promise<Result<Extension.PublishAddonApi>>;
+	updateMyAddon(data: {
+		userId: number;
+		id: string;
+		changelog?: string;
+		content: string;
 	}): Promise<Result<Extension.PublishAddonApi>>;
 	reportAddon(data: {
 		userId: number;
 		id: string;
 		category: "malicious" | "stolen" | "broken" | "inappropriate" | "other";
-		details?: string;
+		details: string;
+	}): Promise<Result<Extension.AddonOkApi>>;
+	editMyAddon(data: {
+		userId: number;
+		id: string;
+		name?: string;
+		description?: string;
+		thumbnail?: string;
+		removeThumbnail?: boolean;
 	}): Promise<Result<Extension.AddonOkApi>>;
 	deleteMyAddon(data: {
 		userId: number;

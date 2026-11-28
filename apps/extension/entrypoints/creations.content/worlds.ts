@@ -111,3 +111,46 @@ export async function worldEditTime(userId: number, showDisclosures: boolean) {
 		titleElement.insertAdjacentElement("afterend", line);
 	});
 }
+
+export function lumenDocsButton(showDisclosures: boolean) {
+	const docsButton = document.querySelector<HTMLAnchorElement>(
+		'a.btn[href="https://docs.polytoria.com/"]',
+	);
+	if (!docsButton || document.getElementById("kiln-lumen-docs-button")) return;
+
+	const button = document.createElement("a");
+	button.id = "kiln-lumen-docs-button";
+	button.className = "btn btn-outline-primary me-3";
+	button.href = "https://lumen.indexx.dev";
+	button.target = "_blank";
+	button.innerHTML = '<i class="fad fa-book-sparkles me-2"></i>Lumen Docs';
+	applyKilnDisclosureTitle(button, showDisclosures, "Lumen docs link");
+	docsButton.after(button);
+}
+
+export function cairnPromoCard(showDisclosures: boolean) {
+	if (document.getElementById("kiln-cairn-promo")) return;
+	const sidebar = document
+		.querySelector("#guild-select")
+		?.closest<HTMLElement>(".col-lg-2");
+	if (!sidebar) return;
+
+	const card = document.createElement("div");
+	card.id = "kiln-cairn-promo";
+	card.className = "card mb-3";
+	card.innerHTML = `
+		<div class="card-body">
+			<h6 class="card-title"><i class="fad fa-compass me-1"></i> Cairn</h6>
+			<p class="card-text small text-muted mb-3">Cairn is a team create addon made for Polytoria's 2.0 creator by Index (me! the same guy who made Kiln!)</p>
+			<ul class="list-unstyled small mb-3">
+				<li class="mb-1"><i class="fad fa-users me-2 text-primary"></i>Up to 64 other players</li>
+				<li class="mb-1"><i class="fad fa-lock me-2 text-primary"></i>End-to-end encrypted</li>
+				<li class="mb-1"><i class="fad fa-comments me-2 text-primary"></i>Chat with collaborators in the creator</li>
+				<li><i class="fad fa-bolt me-2 text-primary"></i>Near realtime collaboration</li>
+			</ul>
+			<a class="btn btn-sm btn-primary w-100" href="https://cairn.indexx.dev" target="_blank" rel="noopener noreferrer">Learn more</a>
+		</div>
+	`;
+	applyKilnDisclosureTitle(card, showDisclosures, "Cairn promotion");
+	sidebar.appendChild(card);
+}

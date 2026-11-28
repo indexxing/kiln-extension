@@ -1,0 +1,115 @@
+/* Page */
+body {
+	background-image: url("https://cdn.polytoria.com/assets/8ZoDRtfdRv4gBo9GArW74SDc24EWclrE.png");
+}
+
+/* Navigation */
+.nav-topbar,
+.nav-sidebar,
+.nav-secondary {
+	background: #00000080 !important;
+	box-shadow: 0 5px 10px rgba(0, 0, 0, 0.5);
+}
+
+.nav-sidebar .nav-sidebar-button:not(.nav-sidebar-upgrade-button),
+.nav-secondary .nav-sidebar-button:not(.nav-sidebar-upgrade-button) {
+	background-color: #00000080 !important;
+}
+
+.footer-container {
+	background: #00000080 !important;
+	box-shadow: 0 5px 10px rgba(0, 0, 0, 0.5);
+	margin-bottom: 0rem !important;
+	padding-bottom: 3rem;
+}
+
+.container-fluid:has(.footer-container) {
+	padding-left: 0;
+	padding-right: 0;
+}
+
+/* Cards */
+.card-themed {
+	background-repeat: no-repeat;
+	border: none;
+}
+
+.card-themed .card-header {
+	border-color: transparent;
+}
+
+.card-themed .nav-link {
+	border-color: transparent;
+	color: #fff;
+	opacity: 0.6;
+	transition: opacity 0.2s ease;
+}
+
+.card-themed .nav-link:hover {
+	opacity: 1;
+}
+
+.card-themed .nav-link.active {
+	background-color: #2f2f2f80;
+	border-color: transparent;
+	color: white;
+	opacity: 1;
+}
+
+.card {
+	--bs-card-bg: #00000080;
+	box-shadow: 0 5px 5px rgba(0, 0, 0, 0.5);
+}
+
+.user-badges {
+	background-color: #00000080;
+}
+
+/* Misc. */
+.text-muted {
+	color: #cfcfcfcf !important;
+}
+
+a[href^="/users/"] img.rounded-circle {
+	border-color: #3bafff !important;
+}
+
+/* User-Interactable Stuff */
+.btn-outline-themed {
+	--bs-btn-bg: transparent;
+	--bs-btn-border-color: #3bafff;
+	border: var(--bs-btn-border-width) solid var(--bs-btn-border-color);
+}
+
+.pagination {
+	--bs-pagination-bg: #00000080;
+	--bs-pagination-hover-bg: #0000009f;
+	--bs-pagination-focus-bg: #00000080;
+	--bs-pagination-disabled-bg: #00000040;
+}
+
+.user-post-bubble,
+.user-post-bubble-0,
+.user-post-bubble-1,
+.user-post-bubble-2 {
+	background: #000000aa !important;
+	color: white !important;
+}
+
+.overflow-x-scroll::-webkit-scrollbar {
+	height: 6px;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-thumb {
+	background: #2e2e2e;
+	border-radius: 4px;
+}
+
+.overflow-x-scroll {
+	scrollbar-color: #2e2e2e transparent;
+	scrollbar-width: thin;
+}

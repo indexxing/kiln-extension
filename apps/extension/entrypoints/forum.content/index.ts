@@ -19,9 +19,11 @@ import {
 	_forumFeedbackRedirectBanner,
 	_kilnUpdatesCategory,
 	_showKilnDisclosures,
+	_sideProjectPromos,
 	_viewedForumThreads,
 	preferences,
 } from "@/utils/storage";
+import { getConfig, getFlag } from "@/utils/utilities";
 import * as create from "./create";
 import * as search from "./search";
 import * as view from "./view";
@@ -67,12 +69,14 @@ export default defineContentScript({
 			_showKilnDisclosures.getValue(),
 			_forumFeedbackRedirectBanner.getValue(),
 			_kilnUpdatesCategory.getValue(),
+			_sideProjectPromos.getValue(),
 		]).then(
 			([
 				values,
 				showDisclosures,
 				forumFeedbackRedirectBanner,
 				kilnUpdatesCategory,
+				sideProjectPromos,
 			]) => {
 				const [_, _first, second, third] = window.location.pathname.split("/");
 
@@ -95,6 +99,8 @@ export default defineContentScript({
 						runFeature("forumMentions", () =>
 							view.forumMentions(showDisclosures),
 						);
+					if (values.enabled.includes("pronouns"))
+						runFeature("pronouns", () => view.forumUserPronouns());
 					if (values.enabled.includes("aiBotForumWarnings"))
 						runFeature("aiBotForumWarnings", () =>
 							view.aiBotForumWarnings(showDisclosures),
@@ -113,6 +119,22 @@ export default defineContentScript({
 								showDisclosures,
 							),
 						);
+					if (sideProjectPromos)
+						getConfig().then((config) => {
+							if (
+								!getFlag(config.flags, "features.sideProjectForumCard.enabled")
+							)
+								return;
+							runFeature("sideProjectPromos", () =>
+								view.sideProjectPromoCard(
+									showDisclosures,
+									getFlag(
+										config.flags,
+										"features.sideProjectForumCard.dismissible",
+									),
+								),
+							);
+						});
 					composerFeatures(values, showDisclosures);
 					if (values.enabled.includes("forumImageLibrary"))
 						runFeature("forumImageStarring", () =>

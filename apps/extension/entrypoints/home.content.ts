@@ -1413,7 +1413,7 @@ async function searchFeedPosts() {
 
 			const dropdown = document.createElement("div");
 			dropdown.className =
-				"list-group position-absolute w-100 mt-1 shadow-sm d-none";
+				"kiln-autocomplete-dropdown list-group position-absolute w-100 mt-1 shadow-sm d-none";
 			dropdown.style.zIndex = "1000";
 			dropdown.style.maxHeight = "220px";
 			dropdown.style.overflowY = "auto";
@@ -1446,7 +1446,7 @@ async function searchFeedPosts() {
 					for (const candidate of results) {
 						const item = document.createElement("button");
 						item.type = "button";
-						item.className = "list-group-item list-group-item-action py-1 px-2";
+						item.className = "kiln-autocomplete-item list-group-item list-group-item-action flex-shrink-0 py-1 px-2";
 						item.textContent = candidate.label;
 						item.addEventListener("mousedown", (event) => {
 							event.preventDefault();

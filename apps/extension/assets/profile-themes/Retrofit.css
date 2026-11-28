@@ -1,0 +1,168 @@
+/*
+    Retrofit
+    Theme made by Index (https://polytoria.com/users/2782)
+*/
+
+:root {
+	--dark: #100c16;
+	--light: #534974;
+	--bg-color: #1c1825;
+	--bs-body-bg: var(--bg-color);
+}
+
+/* Navigation */
+.nav-topbar,
+.nav-sidebar,
+.nav-secondary {
+	background: #00000029 !important;
+}
+
+.nav-sidebar .nav-sidebar-button:not(.nav-sidebar-upgrade-button),
+.nav-secondary .nav-sidebar-button:not(.nav-sidebar-upgrade-button) {
+	background: linear-gradient(var(--light) 50%, #362949 50%) no-repeat;
+	border-color: transparent;
+	/*position: relative;*/
+}
+
+.nplusdx-banner,
+.nplus-banner {
+	border-color: var(--bg-color) !important;
+}
+
+/* Cards */
+.card-themed {
+	background: linear-gradient(var(--dark), var(--light));
+	background-repeat: no-repeat;
+	box-shadow: 0px 0px 3px 1px var(--light);
+	border: none;
+}
+
+.card-themed .card-header {
+	background: var(--dark);
+	border-color: transparent;
+}
+
+.card-themed .nav-link {
+	border-color: transparent;
+	color: #fff;
+	opacity: 0.6;
+	transition: opacity 0.2s ease;
+}
+
+.card-themed .nav-link:hover {
+	opacity: 1;
+}
+
+.card-themed .nav-link.active {
+	background-color: var(--bg-color);
+	border-color: transparent;
+	color: white;
+	opacity: 1;
+}
+
+/* Friends (+ other tabs) Card */
+#user-menu-tabs-card .card-body {
+	background: var(--bg-color);
+	border-bottom-right-radius: inherit;
+	border-bottom-left-radius: inherit;
+}
+
+.user-badges {
+	background-color: #00000075;
+}
+
+/* Misc. */
+.text-themeglow {
+	text-shadow: 0px 0px 10px var(--dark);
+}
+
+a[href^="/users/"] img.rounded-circle {
+	border-color: var(--light) !important;
+}
+
+.text-muted {
+	color: #ffffffa3 !important;
+}
+
+.bg-dark {
+	background: #0000004f !important;
+	border: none !important;
+}
+
+/* User-Interactable Stuff */
+.btn-outline-primary,
+.btn-outline-info,
+.btn-outline-success,
+.btn-themed,
+.btn-success {
+	--bs-btn-color: #fff;
+	background: linear-gradient(var(--light) 50%, #362949 50%) no-repeat;
+	--bs-btn-border-color: var(--light);
+	--bs-btn-active-bg: var(--light);
+	--bs-btn-active-border-color: var(--light);
+	--bs-btn-hover-bg: var(--light);
+	--bs-btn-hover-border-color: var(--light);
+	border: 2px solid var(--light);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-info:hover,
+.btn-outline-info:focus,
+.btn-outline-info:hover,
+.btn-outline-info:focus,
+.btn-themed:hover,
+.btn-outline-themed:focus {
+	background: linear-gradient(#63578c 50%, #362949 50%) no-repeat;
+	border: 2px solid var(--light);
+}
+
+.btn-danger {
+	--bs-btn-color: #fff;
+	background: linear-gradient(#c20c0c 50%, #a30a0a 50%) no-repeat;
+	--bs-btn-border-color: #c20c0c;
+	--bs-btn-active-bg: var(--light);
+	--bs-btn-active-border-color: var(--light);
+	--bs-btn-hover-bg: var(--light);
+	--bs-btn-hover-border-color: var(--light);
+	border: 2px solid #c20c0c;
+}
+
+.btn-danger:hover,
+.btn-danger:focus {
+	background: linear-gradient(#ec0d0d 50%, #a30a0a 50%) no-repeat;
+	border: 2px solid #c20c0c;
+}
+
+.pagination {
+	--bs-pagination-bg: var(--bg-color);
+	--bs-pagination-hover-bg: var(--dark);
+	--bs-pagination-focus-bg: var(--bg-color);
+	--bs-pagination-disabled-bg: #3e394f;
+}
+
+.user-post-bubble,
+.user-post-bubble-0,
+.user-post-bubble-1,
+.user-post-bubble-2 {
+	background: #2c203a !important;
+	color: white !important;
+}
+
+.overflow-x-scroll::-webkit-scrollbar {
+	height: 6px;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-thumb {
+	background: var(--light);
+	border-radius: 4px;
+}
+
+.overflow-x-scroll {
+	scrollbar-color: var(--light) transparent;
+	scrollbar-width: thin;
+}

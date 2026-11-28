@@ -25,12 +25,14 @@ export const ExtensionConfigSchema = z.object({
 		maxBlockedTraders: z.number().positive().default(200),
 		maxPublishedThemes: z.number().positive().default(15),
 		maxPublishedAddons: z.number().positive().default(5),
+		maxAddonThumbnailBytes: z.number().positive().default(524288),
 		maxPinnedAchievements: z.number().positive().default(5),
 		minReviewPlaytimeMinutes: z.number().nonnegative().default(5),
 		maxStarredImages: z.number().positive().default(100),
 		maxProfileThemeSlots: z.number().positive().default(3),
 		maxProfileThemeStickers: z.number().positive().default(30),
 		maxProfileThemeNotes: z.number().positive().default(10),
+		maxTradeTemplateSlots: z.number().positive().default(3),
 	}),
 	users: z.object({
 		generativeAI: z.array(z.number()),
@@ -65,6 +67,7 @@ export const CurrentSessionApi = z.object({
 			id: z.number(),
 			likes: z.number(),
 			linkedAt: z.string().nullable(),
+			probation: z.boolean().optional(),
 		}),
 	]),
 });
@@ -231,6 +234,11 @@ export const UserTimezoneApi = z.object({
 });
 export type UserTimezoneApi = z.infer<typeof UserTimezoneApi>;
 
+export const UserPronounsApi = z.object({
+	data: z.object({ pronouns: z.string().nullable() }),
+});
+export type UserPronounsApi = z.infer<typeof UserPronounsApi>;
+
 export const UserEditingStatusApi = z.object({
 	data: z.object({ editing: z.boolean() }),
 });
@@ -263,6 +271,34 @@ export const PlaceAiDisclosuresBatchApi = z.object({
 export type PlaceAiDisclosuresBatchApi = z.infer<
 	typeof PlaceAiDisclosuresBatchApi
 >;
+
+export const PlaceRecommendationTag = z.enum(["early_gem", "new", "safe"]);
+export type PlaceRecommendationTag = z.infer<typeof PlaceRecommendationTag>;
+
+export const PlaceRecommendation = z.object({
+	placeId: z.number(),
+	name: z.string().nullable(),
+	thumbnailUrl: z.string().nullable(),
+	/** distinct players with a 60s+ visit in the recommender's data */
+	players: z.number(),
+	/** estimated age in days (from placeId order and first sighting) */
+	ageDays: z.number(),
+	tag: PlaceRecommendationTag.nullable(),
+	/** cosine similarity to the closest input place, null for "rising" picks */
+	similarity: z.number().nullable(),
+	/** the input place this is most similar to, null for "rising" picks */
+	becausePlaceId: z.number().nullable(),
+});
+export type PlaceRecommendation = z.infer<typeof PlaceRecommendation>;
+
+export const PlaceRecommendationsApi = z.object({
+	data: z.object({
+		/** "similar" = co-play based; "rising" = cold-start fallback of new worlds */
+		source: z.enum(["similar", "rising"]),
+		recommendations: z.array(PlaceRecommendation),
+	}),
+});
+export type PlaceRecommendationsApi = z.infer<typeof PlaceRecommendationsApi>;
 
 export const LikeStatusApi = z.object({
 	data: z.object({ liked: z.boolean() }),
@@ -489,6 +525,10 @@ export const PROFILE_AMBIENT_TYPES = [
 	"spiders",
 	"leaves",
 	"feathers",
+	"snowflakes",
+	"lights",
+	"ornaments",
+	"candycanes",
 ] as const;
 
 export const ProfileAmbient = z.object({
@@ -519,10 +559,22 @@ export const ProfilePointerEffects = z.object({
 			"bats",
 			"leaves",
 			"acorns",
+			"gifts",
+			"bells",
+			"snowflakes",
 		])
 		.optional(),
 	trail: z
-		.enum(["sparkles", "dots", "hearts", "glow", "ghosts", "leaves"])
+		.enum([
+			"sparkles",
+			"dots",
+			"hearts",
+			"glow",
+			"ghosts",
+			"leaves",
+			"snowflakes",
+			"lights",
+		])
 		.optional(),
 	color: z.string().optional(),
 });
@@ -532,6 +584,8 @@ export const GetPublishedThemeApi = z.object({
 	data: z.object({
 		id: z.string(),
 		userId: z.number(),
+		username: z.string().nullable().optional(),
+		thumbnailUrl: z.string().nullable().optional(),
 		name: z.string(),
 		accentColor: z.string(),
 		navbarColor: z.string(),
@@ -605,6 +659,7 @@ export const LibraryAddon = z.object({
 	capabilities: z.array(AddonCapability),
 	domains: z.array(z.string()),
 	reviewedAt: z.string().nullable(),
+	thumbnailUrl: z.string().nullable(),
 });
 export type LibraryAddon = z.infer<typeof LibraryAddon>;
 
@@ -630,6 +685,13 @@ export const MyAddonsApi = z.object({
 				removalReason: z.string().nullable(),
 				downloads: z.number(),
 				name: z.string(),
+				live: z
+					.object({
+						name: z.string(),
+						description: z.string(),
+						thumbnailUrl: z.string().nullable(),
+					})
+					.nullable(),
 				listed: z.boolean(),
 				liveVersion: z.string().nullable(),
 				latestVersion: z.string().nullable(),
@@ -1084,6 +1146,7 @@ export const MessagingStatusApi = z.object({
 		enabled: z.boolean(),
 		canMessage: z.boolean(),
 		unread: z.number(),
+		requests: z.number().default(0),
 	}),
 });
 export type MessagingStatusApi = z.infer<typeof MessagingStatusApi>;
@@ -1107,6 +1170,9 @@ export const DirectConversationsApi = z.object({
 });
 export type DirectConversationsApi = z.infer<typeof DirectConversationsApi>;
 
+export const DirectRequestsApi = DirectConversationsApi;
+export type DirectRequestsApi = z.infer<typeof DirectRequestsApi>;
+
 export const DirectMessagesApi = z.object({
 	data: z.object({
 		userId: z.number(),
@@ -1114,6 +1180,7 @@ export const DirectMessagesApi = z.object({
 		thumbnail: z.string().nullable(),
 		blocked: z.boolean(),
 		unavailableReason: z.string().nullable(),
+		request: z.enum(["incoming", "outgoing"]).nullable().default(null),
 		messages: z.array(DirectMessage),
 		hasMore: z.boolean(),
 	}),
@@ -1169,6 +1236,19 @@ const ActivitySearchResult = z.object({
 	userRoleClass: z.string().nullable(),
 	registeredAt: z.string(),
 	lastSeenAt: z.string(),
+	previousUsernames: z.array(z.string()).optional(),
+	usernameChangedAt: z.string().nullable().optional(),
+	avatarChangedAt: z.string().nullable().optional(),
+	description: z.string().nullable().optional(),
+	signature: z.string().nullable().optional(),
+	netWorth: z.number().nullable().optional(),
+	placeVisits: z.number().nullable().optional(),
+	profileViews: z.number().nullable().optional(),
+	forumPosts: z.number().nullable().optional(),
+	assetSales: z.number().nullable().optional(),
+	membershipType: z.string().nullable().optional(),
+	profileRefreshedAt: z.string().nullable().optional(),
+	isBanned: z.boolean().optional(),
 });
 export const ActivitySearchApi = z.object({
 	data: z.array(ActivitySearchResult),
@@ -1189,6 +1269,7 @@ export const UserProfileApi = z.object({
 				linkedAt: z.string().nullable(),
 				timezone: z.string().nullable(),
 				donationUrl: z.string().nullable(),
+				pronouns: z.string().nullable(),
 				editing: z.boolean(),
 				likes: z.number(),
 				pinnedAchievements: z.array(z.number()),
@@ -1203,6 +1284,16 @@ export const AvatarHashesApi = z.object({
 	data: z.record(z.string(), z.string()),
 });
 export type AvatarHashesApi = z.infer<typeof AvatarHashesApi>;
+
+export const UsernamesApi = z.object({
+	data: z.record(z.string(), z.string()),
+});
+export type UsernamesApi = z.infer<typeof UsernamesApi>;
+
+export const UserPronounsBatchApi = z.object({
+	data: z.record(z.string(), z.string()),
+});
+export type UserPronounsBatchApi = z.infer<typeof UserPronounsBatchApi>;
 
 const FeedbackEntry = z.object({
 	id: z.string(),

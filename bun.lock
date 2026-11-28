@@ -29,6 +29,8 @@
         "jsonwebtoken": "^9.0.3",
         "nanoid": "^5.1.6",
         "node-html-parser": "^7.1.0",
+        "obscenity": "^0.4.6",
+        "polytoria-sdk": "2.1.0",
         "puppeteer-core": "^25.5.0",
         "zod": "^4.3.6",
       },
@@ -41,9 +43,13 @@
         "typescript": "^5.7.3",
       },
     },
+    "apps/creator-addon": {
+      "name": "@kiln/creator-addon",
+      "version": "0.4.0",
+    },
     "apps/extension": {
       "name": "@kiln/extension",
-      "version": "2.13.3",
+      "version": "2.14.1",
       "dependencies": {
         "@kiln/schemas": "workspace:*",
         "@types/bun": "^1.3.13",
@@ -314,6 +320,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.9", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.0.3", "@jridgewell/sourcemap-codec": "^1.4.10" } }, "sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ=="],
 
     "@kiln/api": ["@kiln/api@workspace:apps/api"],
+
+    "@kiln/creator-addon": ["@kiln/creator-addon@workspace:apps/creator-addon"],
 
     "@kiln/extension": ["@kiln/extension@workspace:apps/extension"],
 
@@ -979,6 +987,8 @@
 
     "nypm": ["nypm@0.3.12", "", { "dependencies": { "citty": "^0.1.6", "consola": "^3.2.3", "execa": "^8.0.1", "pathe": "^1.1.2", "pkg-types": "^1.2.0", "ufo": "^1.5.4" }, "bin": { "nypm": "dist/cli.mjs" } }, "sha512-D3pzNDWIvgA+7IORhD/IuWzEk4uXv6GsgOxiid4UU3h9oq5IqV1KtPDi63n4sZJ/xcWlr88c0QM2RgN5VbOhFA=="],
 
+    "obscenity": ["obscenity@0.4.6", "", {}, "sha512-pHk7kNN7j3L3zGhhGnwxjvXIGsPpLrcZl2r58fqWh/V/rH6b/dafscj2sMmAY+A/9/wPsocLmimgGk2DKeKsFQ=="],
+
     "ofetch": ["ofetch@1.5.1", "", { "dependencies": { "destr": "^2.0.5", "node-fetch-native": "^1.6.7", "ufo": "^1.6.1" } }, "sha512-2W4oUZlVaqAPAil6FUg/difl6YhqhUR7x2eZY4bQCko22UXg3hptq9KLQdqFClV+Wu85UX7hNtdGTngi/1BxcA=="],
 
     "ohash": ["ohash@1.1.6", "", {}, "sha512-TBu7PtV8YkAZn0tSxobKY2n2aAQva936lhRrj6957aDaCf9IEtqsKbgMzXE/F/sjqYOwmrukeORHNLe5glk7Cg=="],
@@ -1026,6 +1036,8 @@
     "playwright": ["playwright@1.64.1", "", { "dependencies": { "playwright-core": "1.64.1" }, "bin": { "playwright": "cli.js" } }, "sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA=="],
 
     "playwright-core": ["playwright-core@1.64.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-BC4s8y6SEVA6Q1rSxZTto8hI1KUI3xXlHGZgvGqP4IqPdI/a6FX9H29IDNz7vKo9l21b6LfYosScPL6M3xxyDQ=="],
+
+    "polytoria-sdk": ["polytoria-sdk@2.1.0", "", {}, "sha512-RRo97CycoQL46MWwRMn3LZZ9DdAwFRVhdr4u0+mzZ7z19nCVx46fFmYtGAzLGjhM9xZRv+MZBhzfbZBkdPszzQ=="],
 
     "postcss": ["postcss@8.5.8", "", { "dependencies": { "nanoid": "^3.3.11", "picocolors": "^1.1.1", "source-map-js": "^1.2.1" } }, "sha512-OW/rX8O/jXnm82Ey1k44pObPtdblfiuWnrd8X7GJ7emImCOstunGbXUpp7HdBrFQX6rJzn3sPT397Wp5aCwCHg=="],
 

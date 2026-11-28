@@ -410,7 +410,7 @@ export function forumMentionSelector() {
 			const item = document.createElement("button");
 			item.type = "button";
 			item.className =
-				"kiln-mention-item list-group-item list-group-item-action py-1 px-2 d-flex align-items-center gap-2";
+				"kiln-mention-item list-group-item list-group-item-action flex-shrink-0 py-1 px-2 d-flex align-items-center gap-2";
 
 			if (user.thumbnailUrl) {
 				const image = document.createElement("img");

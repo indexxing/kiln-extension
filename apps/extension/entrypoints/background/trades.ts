@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { LOVE } from "@kiln/schemas";
+import { endpoints } from "@/utils/endpoints";
 import { onMessage } from "@/utils/messaging";
 import { pullBulkKVCache, pullKVCache } from "@/utils/utilities";
 import {
@@ -77,7 +78,7 @@ onMessage("getPolytoriaTradeItems", ({ data: itemIds }) =>
 					missingIds.map((id, i) => [i.toString(), id]),
 				);
 				const params = missingIds.map(() => "getItemWithTags").join(",");
-				const url = `https://polytoria.trade/api/trpc/${params}?batch=1&input=${encodeURIComponent(JSON.stringify(input))}`;
+				const url = `${endpoints.love}api/trpc/${params}?batch=1&input=${encodeURIComponent(JSON.stringify(input))}`;
 
 				const res = await safeFetch(url, null);
 				const parsed = LOVE.PolytoriaTradeBatchResponse.safeParse(
@@ -121,7 +122,7 @@ onMessage("getItemOwnerHistory", ({ data: itemId }) =>
 			itemId?.toString(),
 			async () =>
 				safeFetch(
-					`https://polytoria.trade/api/trpc/getRecentItemHistory?batch=1&input=${inputParam}`,
+					`${endpoints.love}api/trpc/getRecentItemHistory?batch=1&input=${inputParam}`,
 					LOVE.PolytoriaTradeOwnerHistory,
 					{
 						method: "GET",

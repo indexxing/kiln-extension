@@ -15,7 +15,11 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { runFeature } from "@/utils/runFeature";
-import { _showKilnDisclosures, preferences } from "@/utils/storage";
+import {
+	_sideProjectPromos,
+	_showKilnDisclosures,
+	preferences,
+} from "@/utils/storage";
 import * as addons from "./addons";
 import * as discovery from "./discovery";
 import * as models from "./models";
@@ -43,7 +47,8 @@ export default defineContentScript({
 		Promise.all([
 			preferences.getPreferences(),
 			_showKilnDisclosures.getValue(),
-		]).then(([values, showDisclosures]) => {
+			_sideProjectPromos.getValue(),
+		]).then(([values, showDisclosures, sideProjectPromos]) => {
 			getUserDetails().then((user) => {
 				if (!user) {
 					console.warn("[Kiln] Failure to get logged in user details.");
@@ -79,6 +84,27 @@ export default defineContentScript({
 					) {
 						runFeature("addonLibrary", () =>
 							addons.addonPublisher(user.userId, showDisclosures),
+						);
+					}
+
+					if (
+						sideProjectPromos &&
+						["/create", "/create/place"].includes(
+							window.location.pathname.replace(/\/$/, ""),
+						)
+					) {
+						runFeature("lumenDocsButton", () =>
+							worlds.lumenDocsButton(showDisclosures),
+						);
+					}
+
+					if (
+						sideProjectPromos &&
+						window.location.pathname.startsWith("/create") &&
+						new URLSearchParams(window.location.search).has("guildID")
+					) {
+						runFeature("cairnPromo", () =>
+							worlds.cairnPromoCard(showDisclosures),
 						);
 					}
 

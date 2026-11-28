@@ -1,0 +1,262 @@
+/*
+    Theme made by Goob (https://polytoria.com/users/4687)
+*/
+
+:root {
+	--darkest: #44341c;
+	--dark: #7f5a17;
+	--light: #f0c96d;
+	--light-soft: #f9e3a8;
+	--highlight: #fff7d6;
+	--bg-color: #9a7328;
+	--bg-deep: #5b3d0f;
+	--surface: #2b1b074a;
+	--surface-strong: #6c4719d9;
+	--border-soft: #ffeaaf2b;
+	--glow: #2e250d78;
+	--text-soft: #fff4d3a6;
+}
+
+/* Page */
+body {
+	background-color: var(--bg-deep);
+	background-image:
+		radial-gradient(circle at top, rgba(255, 235, 171, 0.34), transparent 30%),
+		linear-gradient(
+			180deg,
+			#c39233 0%,
+			#b5842e 14%,
+			var(--bg-color) 34%,
+			var(--bg-deep) 100%
+		);
+	color: #fff4d6;
+}
+
+/* Navigation */
+.nav-topbar,
+.nav-sidebar,
+.nav-secondary {
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 239, 180, 0.16) 0%,
+			rgba(255, 214, 104, 0.05) 34%,
+			rgba(0, 0, 0, 0) 100%
+		),
+		rgba(42, 26, 5, 0.58) !important;
+	border-color: var(--border-soft) !important;
+	backdrop-filter: blur(6px);
+}
+
+.nav-sidebar .nav-sidebar-button:not(.nav-sidebar-upgrade-button),
+.nav-secondary .nav-sidebar-button:not(.nav-sidebar-upgrade-button) {
+	background: linear-gradient(
+			180deg,
+			#fff4cb 0%,
+			var(--light-soft) 18%,
+			var(--light) 48%,
+			#bb892e 49%,
+			#8a6017 100%
+		)
+		no-repeat;
+	border-color: rgba(120, 80, 16, 0.78);
+	box-shadow:
+		inset 0px 1px 0px rgba(255, 249, 220, 0.8),
+		0px 4px 10px rgba(40, 22, 3, 0.12);
+}
+
+.nplusdx-banner,
+.nplus-banner {
+	border-color: var(--bg-color) !important;
+}
+
+/* Cards */
+.card-themed {
+	background: linear-gradient(
+		180deg,
+		#ffda8a 0%,
+		#e5b151 18%,
+		#d49c36 46%,
+		#755423 100%
+	);
+	background-repeat: no-repeat;
+	box-shadow:
+		0px 14px 34px rgba(15, 8, 1, 0.24),
+		0px 0px 18px 1px var(--glow);
+	border: none;
+}
+
+/* Friends (+ other tabs) Card */
+#user-menu-tabs-card .card-body {
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 239, 184, 0.18) 0%,
+			rgba(255, 215, 109, 0.05) 36%,
+			rgba(0, 0, 0, 0) 100%
+		),
+		rgba(140, 98, 28, 0.88);
+	border-bottom-right-radius: inherit;
+	border-bottom-left-radius: inherit;
+}
+
+.card-themed .card-header {
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 242, 192, 0.24) 0%,
+			rgba(255, 219, 121, 0.06) 36%,
+			rgba(0, 0, 0, 0) 100%
+		),
+		var(--surface-strong);
+	border-color: var(--border-soft);
+}
+
+.card-themed .nav-link {
+	border-color: transparent;
+	color: var(--text-soft);
+	opacity: 0.72;
+	transition:
+		opacity 0.2s ease,
+		color 0.2s ease,
+		background-color 0.2s ease;
+}
+
+.card-themed .nav-link:hover {
+	opacity: 1;
+	color: #fffaf0;
+}
+
+.card-themed .nav-link.active {
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 245, 202, 0.28) 0%,
+			rgba(255, 215, 110, 0.08) 42%,
+			rgba(0, 0, 0, 0) 100%
+		),
+		rgba(142, 99, 29, 0.86);
+	border-color: var(--border-soft);
+	color: white;
+	opacity: 1;
+}
+
+.user-badges {
+	background-color: var(--surface);
+}
+
+/* Misc. */
+.text-themeglow {
+	text-shadow: 0px 0px 4px rgba(255, 236, 170, 0.62);
+}
+
+.text-muted {
+	color: var(--text-soft) !important;
+}
+
+.bg-dark {
+	background: var(--surface) !important;
+	border: none !important;
+}
+
+a[href^="/users/"] img.rounded-circle {
+	border-color: var(--light) !important;
+}
+
+/* User-Interactable Stuff */
+.btn-outline-primary,
+.btn-outline-info,
+.btn-outline-success,
+.btn-themed,
+.btn-success {
+	--bs-btn-color: #fff;
+	background: linear-gradient(
+			180deg,
+			#fff4ca 0%,
+			var(--light-soft) 18%,
+			var(--light) 48%,
+			#c18d30 49%,
+			#916318 100%
+		)
+		no-repeat;
+	--bs-btn-border-color: #e6bc5d;
+	--bs-btn-active-bg: #ebc56a;
+	--bs-btn-active-border-color: #f5d98d;
+	--bs-btn-hover-bg: #f2cf76;
+	--bs-btn-hover-border-color: #f8e2a1;
+	border: 2px solid #e6bc5d;
+	box-shadow:
+		inset 0px 1px 0px rgba(255, 250, 226, 0.82),
+		0px 8px 16px rgba(36, 20, 2, 0.18),
+		0px 0px 10px rgba(255, 219, 120, 0.18);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-info:hover,
+.btn-outline-info:focus,
+.btn-themed:hover,
+.btn-outline-themed:focus {
+	background: linear-gradient(
+			180deg,
+			#fffbea 0%,
+			var(--highlight) 18%,
+			#f6d784 48%,
+			#ca9332 49%,
+			#a06d19 100%
+		)
+		no-repeat;
+	border: 2px solid #f5d98c;
+}
+
+.btn-danger {
+	--bs-btn-color: #fff;
+	background: linear-gradient(#c20c0c 50%, #a30a0a 50%) no-repeat;
+	--bs-btn-border-color: #c20c0c;
+	--bs-btn-active-bg: var(--light);
+	--bs-btn-active-border-color: var(--light);
+	--bs-btn-hover-bg: var(--light);
+	--bs-btn-hover-border-color: var(--light);
+	border: 2px solid #c20c0c;
+}
+
+.btn-danger:hover,
+.btn-danger:focus {
+	background: linear-gradient(#ec0d0d 50%, #a30a0a 50%) no-repeat;
+	border: 2px solid #c20c0c;
+}
+
+.pagination {
+	--bs-pagination-bg: rgba(130, 91, 23, 0.9);
+	--bs-pagination-hover-bg: var(--dark);
+	--bs-pagination-focus-bg: #a37628;
+	--bs-pagination-border-color: var(--border-soft);
+	--bs-pagination-color: #fff4d8;
+	--bs-pagination-hover-color: #ffffff;
+	--bs-pagination-disabled-bg: #7d5a1d;
+}
+
+.user-post-bubble,
+.user-post-bubble-0,
+.user-post-bubble-1,
+.user-post-bubble-2 {
+	background-color: var(--surface) !important;
+}
+
+.overflow-x-scroll::-webkit-scrollbar {
+	height: 6px;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-thumb {
+	background: var(--light);
+	border-radius: 4px;
+}
+
+.overflow-x-scroll {
+	scrollbar-color: var(--light) transparent;
+	scrollbar-width: thin;
+}

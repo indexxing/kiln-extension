@@ -14,10 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { runFeature } from "@/utils/runFeature";
 import { _showKilnDisclosures, preferences } from "@/utils/storage";
 import { getUserDetails, parseTrade } from "@/utils/utilities";
 import * as newTrade from "./newTrade";
 import * as overview from "./overview";
+import * as tradeTemplates from "./tradeTemplates";
 import * as view from "./view";
 
 const MAX_VIEWED_TRADE_IDS = 1000;
@@ -71,6 +73,10 @@ export default defineContentScript({
 
 					if (values.enabled.includes("nlfItems")) {
 						newTrade.nlfItems(showDisclosures);
+					}
+
+					if (values.enabled.includes("tradeTemplates")) {
+						runFeature("tradeTemplates", tradeTemplates.tradeTemplates);
 					}
 				} else if (page.type === "view") {
 					const trade = parseTrade(document);

@@ -1,0 +1,240 @@
+/*
+    Total Eclipse
+    Theme made by Index (https://polytoria.com/users/2782)
+*/
+
+:root {
+	--dark: #000;
+	--light: #000;
+
+	--sun: #ffff64;
+	--sunrise: #ff5353;
+
+	--moon: #626262;
+	--sunset: #454545;
+
+	--bg-color: #1c1825;
+}
+
+/* Page */
+body {
+	position: relative;
+}
+
+#app {
+	position: relative;
+	z-index: 2000;
+}
+
+/* Navigation */
+.nav-topbar,
+.nav-sidebar,
+.nav-secondary {
+	background: var(--dark) !important;
+}
+
+.nav-sidebar .nav-sidebar-button:not(.nav-sidebar-upgrade-button),
+.nav-secondary .nav-sidebar-button:not(.nav-sidebar-upgrade-button) {
+	background: var(--light);
+	border-color: transparent;
+}
+
+.nplusdx-banner,
+.nplus-banner {
+	border-color: var(--bg-color) !important;
+}
+
+/* Sun and Moon */
+body::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	background: var(--sun);
+	background: radial-gradient(
+		circle,
+		var(--sun) 13%,
+		var(--sunrise) 63%,
+		rgba(0, 0, 0, 1) 100%
+	);
+	background: radial-gradient(var(--sun), transparent);
+	width: 600px;
+	height: 600px;
+	border-bottom-right-radius: 100%;
+	box-shadow: 6px 6px 14px 10px #ffff642e;
+}
+
+body::after {
+	content: "";
+	position: absolute;
+	bottom: 0;
+	right: 0;
+	background: var(--moon);
+	background: radial-gradient(
+		circle,
+		var(--moon) 13%,
+		var(--sunset) 63%,
+		rgba(0, 0, 0, 1) 100%
+	);
+	background: radial-gradient(var(--moon), transparent);
+	width: 600px;
+	height: 600px;
+	border-top-left-radius: 100%;
+	box-shadow: 6px 6px 14px 10px #80454545;
+}
+
+/* Avatar Card */
+.card-themed:not(#user-menu-tabs-card),
+.card-themed-tabs {
+	background: linear-gradient(var(--dark), var(--light));
+	background-repeat: no-repeat;
+	border: none;
+
+	position: relative;
+	overflow: hidden;
+	border-radius: 8px;
+}
+
+/* Gradient Borders (doesn't apply to individual guild cards) */
+.card-themed:not(#user-menu-tabs-card)::before,
+.card-themed-tabs::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 2px;
+	background: linear-gradient(
+		-45deg,
+		var(--sunset),
+		#000,
+		#000,
+		var(--sunrise)
+	);
+	-webkit-mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	display: block;
+	border-radius: inherit;
+}
+
+/* Friends (+ other tabs) Card */
+.col-6 .card:has(.card a[href^="/guilds/"]) .card-body {
+	background: var(--bg-color);
+	border-bottom-right-radius: inherit;
+	border-bottom-left-radius: inherit;
+}
+
+.card-themed .card-header {
+	background: var(--dark);
+	border-color: transparent;
+}
+
+.card-themed .nav-link {
+	border-color: transparent;
+	color: #fff;
+	opacity: 0.6;
+	transition: opacity 0.2s ease;
+}
+.card-themed .nav-link:hover {
+	opacity: 1;
+}
+
+.card-themed .nav-link.active {
+	background-color: var(--bg-color);
+	border-color: transparent;
+	color: white;
+	opacity: 1;
+}
+
+.card-themed .card-body {
+	position: relative;
+	z-index: 2;
+}
+
+.user-badges {
+	background-color: #00000075;
+}
+
+/* Misc. */
+.text-themeglow {
+	text-shadow: 0px 0px 10px var(--bg-color);
+}
+
+a[href^="/users/"] img.rounded-circle {
+	border-color: var(--sunrise) !important;
+}
+
+.text-muted {
+	color: #ffffffa3 !important;
+}
+
+.bg-dark {
+	background: #0000004f !important;
+	border: none !important;
+}
+
+h4 .fa-solid.fa-circle {
+	text-shadow: none;
+}
+
+#dropdown-menu-button {
+	box-shadow: none;
+}
+
+/* User-Interactable Stuff */
+.btn-outline-themed {
+	--bs-btn-color: #fff;
+	--bs-btn-bg: var(--dark);
+	--bs-btn-border-color: var(--dark);
+	--bs-btn-active-bg: var(--dark);
+	--bs-btn-active-border-color: var(--dark);
+	--bs-btn-hover-bg: var(--sunset);
+	--bs-btn-hover-border-color: var(--sunrise);
+}
+
+.pagination {
+	--bs-pagination-bg: #4b4b4b8c;
+	--bs-pagination-hover-bg: var(--dark);
+	--bs-pagination-focus-bg: var(--bg-color);
+	--bs-pagination-disabled-bg: #4b4b4be6;
+}
+
+.tab-pane textarea {
+	background: #4b4b4b8c !important;
+}
+
+.user-post-bubble,
+.user-post-bubble-0,
+.user-post-bubble-1,
+.user-post-bubble-2 {
+	background: var(--sunset) !important;
+	color: white !important;
+}
+
+.dropdown-menu {
+	--bs-dropdown-bg: #161616;
+	--bs-dropdown-link-hover-bg: #373737;
+	--bs-dropdown-link-active-bg: var(--sunset);
+}
+
+.overflow-x-scroll::-webkit-scrollbar {
+	height: 6px;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-thumb {
+	background: var(--sunrise);
+	border-radius: 4px;
+}
+
+.overflow-x-scroll {
+	scrollbar-color: var(--sunrise) transparent;
+	scrollbar-width: thin;
+}

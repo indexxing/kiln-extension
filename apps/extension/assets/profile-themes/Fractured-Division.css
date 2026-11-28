@@ -1,0 +1,299 @@
+:root {
+	--divide-blue: #000052;
+	--divide-green: green;
+	--divide-qa: #3d2149;
+	--bg-color: #000;
+	--bs-body-bg: var(--bg-color);
+}
+
+/* Navigation */
+.nav-topbar,
+.nav-sidebar,
+.nav-secondary {
+	background: #000029 !important;
+}
+
+.nav-sidebar .nav-sidebar-button:not(.nav-sidebar-upgrade-button),
+.nav-secondary .nav-sidebar-button:not(.nav-sidebar-upgrade-button) {
+	background-color: #0000008f !important;
+	border-color: transparent;
+}
+
+.nplusdx-banner,
+.nplus-banner {
+	border-color: var(--bg-color) !important;
+}
+
+/* Gradient Border */
+.user-right .card-themed:has(.user-badges)::before,
+#user-equipped-items-card::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1px;
+	background: linear-gradient(
+		45deg,
+		var(--divide-blue),
+		#000,
+		#000,
+		var(--divide-green),
+		var(--divide-green),
+		var(--divide-green)
+	);
+	-webkit-mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	-webkit-mask-composite: xor;
+	mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	mask-composite: exclude;
+	display: block;
+	border-radius: inherit;
+}
+
+.nav-sidebar
+	.nav-sidebar-button:not(.nav-sidebar-upgrade-button):hover::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1px;
+	background: linear-gradient(
+		45deg,
+		var(--divide-blue),
+		var(--divide-blue),
+		var(--divide-blue),
+		#000,
+		#000,
+		var(--divide-green),
+		var(--divide-green),
+		var(--divide-green)
+	);
+	-webkit-mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	-webkit-mask-composite: xor;
+	mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	mask-composite: exclude;
+	display: block;
+	border-radius: inherit;
+}
+
+/* Avatar Card */
+#user-avatar-card {
+	background: linear-gradient(
+		45deg,
+		var(--divide-blue),
+		#000,
+		#000,
+		#000,
+		var(--divide-green)
+	);
+	background-repeat: no-repeat;
+	outline: 1px solid var(--divide-blue) !important;
+	border: none;
+
+	position: relative;
+	overflow: hidden;
+	border-radius: 8px;
+}
+
+#user-avatar-card iframe {
+	background-image:
+		linear-gradient(rgba(0.7, 0.7, 0.7, 0.7), rgba(0.7, 0.7, 0.7, 0.7)),
+		url("https://cdn.polytoria.com/assets/JVBfCJNZbbryJ_fmYBlsOcBEgoSNzRHy.png");
+	background-size: contain;
+}
+
+/* Avatar Card */
+#user-equipped-items-card {
+	background: linear-gradient(
+		45deg,
+		var(--divide-blue),
+		#000,
+		#000,
+		var(--divide-green)
+	);
+	border: none;
+}
+
+#user-equipped-items-card .card-body {
+	position: relative;
+	z-index: 2;
+}
+
+/* User Description Card (override) */
+#user-about-bio-card {
+	background: linear-gradient(
+		180deg,
+		var(--divide-blue),
+		#000,
+		#000,
+		#000,
+		#000,
+		var(--divide-green)
+	) !important;
+}
+
+/* Cards  */
+.card-themed:not(#user-avatar-card):not(#user-equipped-items-card) {
+	background: linear-gradient(
+		180deg,
+		var(--divide-blue),
+		#000,
+		#000,
+		#000,
+		var(--divide-green)
+	);
+	outline: 1px solid var(--divide-blue) !important;
+	border: none;
+}
+
+#user-menu-tabs-card .card-body {
+	background: #000;
+	border-bottom-right-radius: inherit;
+	border-bottom-left-radius: inherit;
+}
+
+.card-themed .card-header {
+	background-color: var(--divide-blue) !important;
+	border-color: transparent;
+}
+
+.card-themed .nav-link {
+	border-color: transparent;
+	color: #fff;
+	opacity: 0.6;
+	transition: opacity 0.2s ease;
+}
+
+.card-themed .nav-link:hover {
+	opacity: 1;
+}
+
+.card-themed .nav-link.active {
+	background: #000;
+	border-width: 1.25px;
+	border-color: var(--divide-green) !important;
+	border-bottom: none;
+	color: white;
+	opacity: 1;
+}
+
+.user-badges {
+	outline: 1.25px solid #00007d;
+	background: #00005287;
+}
+
+/* Misc. */
+.text-themeglow {
+	text-shadow: 0px 0px 10px var(--divide-green);
+}
+
+a[href^="/users/"] img.rounded-circle {
+	border-color: var(--divide-green) !important;
+}
+
+.text-muted {
+	color: #ffffffa3 !important;
+}
+
+.bg-dark {
+	background: #0000004f !important;
+	border: none !important;
+}
+
+.border-secondary {
+	border-color: var(--divide-qa) !important;
+}
+
+#user-wall hr {
+	color: var(--divide-blue);
+}
+
+/* User-Interactable Stuff */
+.btn-success {
+	--bs-btn-color: #fff;
+	--bs-btn-bg: var(--divide-green);
+	--bs-btn-border-color: var(--divide-green);
+	--bs-btn-active-bg: #009400;
+	--bs-btn-active-border-color: #009400;
+	--bs-btn-hover-bg: #005d00;
+	--bs-btn-hover-border-color: #005d00;
+}
+
+.btn-danger {
+	--bs-btn-color: #fff;
+	--bs-btn-bg: var(--divide-qa);
+	--bs-btn-border-color: var(--divide-qa);
+	--bs-btn-active-bg: #5b316d;
+	--bs-btn-active-border-color: #5b316d;
+	--bs-btn-hover-bg: #26142d;
+	--bs-btn-hover-border-color: #26142d;
+}
+
+.btn-outline-themed {
+	--bs-btn-color: #fff;
+	--bs-btn-bg: transparent;
+	--bs-btn-border-color: var(--divide-blue);
+	--bs-btn-active-bg: var(--divide-blue);
+	--bs-btn-active-border-color: var(--divide-blue);
+	--bs-btn-hover-bg: var(--divide-blue);
+	--bs-btn-hover-border-color: var(--divide-blue);
+}
+
+.pagination {
+	--bs-pagination-bg: var(--bg-color);
+	--bs-pagination-hover-bg: var(--divide-blue);
+	--bs-pagination-active-bg: var(--divide-green);
+	--bs-pagination-active-border-color: var(--divide-green);
+	--bs-pagination-focus-bg: var(--divide-blue);
+	--bs-pagination-disabled-bg: #281a55;
+}
+
+.dropdown-menu {
+	--bs-dropdown-bg: var(--divide-blue);
+	--bs-dropdown-link-hover-bg: #00007a;
+	--bs-dropdown-link-active-bg: #1a1a90;
+}
+
+body::-webkit-scrollbar-track {
+	background: #1c1c1c;
+}
+
+::-webkit-scrollbar-thumb {
+	background: #002b00 !important;
+}
+
+#user-wall textarea {
+	background-color: #3d214961 !important;
+}
+
+.user-post-bubble,
+.user-post-bubble-0,
+.user-post-bubble-1,
+.user-post-bubble-2 {
+	background: black !important;
+	border: 2px solid #00009f;
+	color: white !important;
+}
+
+.overflow-x-scroll::-webkit-scrollbar {
+	height: 6px;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.overflow-x-scroll::-webkit-scrollbar-thumb {
+	background: var(--divide-green);
+	border-radius: 4px;
+}
+
+.overflow-x-scroll {
+	scrollbar-color: var(--divide-green) transparent;
+	scrollbar-width: thin;
+}

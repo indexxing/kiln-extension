@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-import { Donation, Extension, Polytoria } from "@kiln/schemas";
+import { Donation, Extension, Polytoria, Pronouns } from "@kiln/schemas";
 import z from "zod";
 import { onMessage } from "@/utils/messaging";
 import {
@@ -175,6 +175,36 @@ onMessage("getAvatarHashes", ({ data: userIds }) =>
 		const response = await safeFetch(
 			`${config.resolvedUrls.extension}users/avatars`,
 			Extension.AvatarHashesApi,
+			{
+				method: "POST",
+				body: JSON.stringify({ userIds }),
+			},
+		);
+		return response.data;
+	}),
+);
+
+onMessage("getUsernames", ({ data: userIds }) =>
+	handle(async () => {
+		const config = await withApi("kiln_api", "extension");
+		const response = await safeFetch(
+			`${config.resolvedUrls.extension}users/usernames`,
+			Extension.UsernamesApi,
+			{
+				method: "POST",
+				body: JSON.stringify({ userIds }),
+			},
+		);
+		return response.data;
+	}),
+);
+
+onMessage("getUsersPronouns", ({ data: userIds }) =>
+	handle(async () => {
+		const config = await withApi("kiln_api", "extension");
+		const response = await safeFetch(
+			`${config.resolvedUrls.extension}users/pronouns`,
+			Extension.UserPronounsBatchApi,
 			{
 				method: "POST",
 				body: JSON.stringify({ userIds }),
@@ -857,6 +887,88 @@ onMessage("clearUserTimezone", ({ data: userId }) =>
 	}),
 );
 
+onMessage("getUserPronouns", ({ data: userId }) =>
+	handle(async () => {
+		const { data } = await fetchUserProfile(userId);
+		return { data: { pronouns: data.kiln?.pronouns ?? null } };
+	}),
+);
+
+onMessage("setUserPronouns", ({ data: { userId, pronouns } }) =>
+	handle(async () => {
+		const result = await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}me/pronouns`,
+				z.object({ success: z.boolean() }),
+				{
+					method: "PUT",
+					headers: {
+						Authorization: `Bearer ${token}`,
+						"x-kiln-version": browser.runtime.getManifest().version,
+					},
+					body: JSON.stringify({ pronouns }),
+				},
+			),
+		);
+		expireKVCache("userProfile", String(userId));
+		return result;
+	}),
+);
+
+onMessage("clearUserPronouns", ({ data: userId }) =>
+	handle(async () => {
+		const result = await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}me/pronouns`,
+				z.object({ success: z.boolean() }),
+				{
+					method: "PUT",
+					headers: {
+						Authorization: `Bearer ${token}`,
+						"x-kiln-version": browser.runtime.getManifest().version,
+					},
+					body: JSON.stringify({ pronouns: null }),
+				},
+			),
+		);
+		expireKVCache("userProfile", String(userId));
+		return result;
+	}),
+);
+
+onMessage("showPronounsPrompt", ({ data, sender }) =>
+	handle(async () => {
+		const tabId = await resolveInjectableTabId(sender);
+		if (tabId == null) return null;
+
+		const results = await browser.scripting.executeScript({
+			target: { tabId },
+			world: "MAIN",
+			args: [data.currentPronouns, Pronouns.PRONOUNS_MAX_LENGTH],
+			func: async (currentPronouns: string | null, maxLength: number) => {
+				// @ts-expect-error
+				const { value, isConfirmed, isDenied } = await window.Swal.fire({
+					title: "Set Your Pronouns",
+					html: `<p class="mb-2">Shown in the Info section of your profile.</p><p class="small text-muted mb-0">Examples: he/him, she/her, they/them, any/all</p>`,
+					input: "text",
+					inputValue: currentPronouns ?? "",
+					inputPlaceholder: "they/them",
+					inputAttributes: { maxlength: String(maxLength) },
+					showCancelButton: true,
+					showDenyButton: currentPronouns != null,
+					confirmButtonText: "Save",
+					denyButtonText: "Remove pronouns",
+				});
+				if (isDenied) return "";
+				if (!isConfirmed || !value?.trim()) return null;
+				return value.trim();
+			},
+		});
+
+		return (results[0]?.result as string | null) ?? null;
+	}),
+);
+
 onMessage("getUserEditingStatus", ({ data: userId }) =>
 	handle(async () => {
 		const { data } = await fetchUserProfile(userId);
@@ -907,6 +1019,28 @@ onMessage("getPlaceAiDisclosures", ({ data: placeId }) =>
 					Extension.PlaceAiDisclosuresApi,
 				),
 			5 * 60 * 1000,
+			false,
+		);
+	}),
+);
+
+onMessage("getPlaceRecommendations", ({ data }) =>
+	handle(async () => {
+		const config = await withApi("kiln_api", "extension");
+		const { placeId, userId, limit, ranking = {} } = data;
+		const params = new URLSearchParams({ limit: String(limit) });
+		if (userId != null) params.set("userId", String(userId));
+		for (const [key, value] of Object.entries(ranking))
+			if (value != null) params.set(key, String(value));
+		return pullKVCache(
+			"placeRecommendations",
+			`${placeId}:${params.toString()}`,
+			() =>
+				safeFetch(
+					`${config.resolvedUrls.extension}recommendations/places/${placeId}?${params.toString()}`,
+					Extension.PlaceRecommendationsApi,
+				),
+			30 * 60 * 1000,
 			false,
 		);
 	}),

@@ -41,11 +41,13 @@ import {
 	openNewThemeModal,
 	openThemeGallery,
 	parseColorAlpha as parseColorAlphaShared,
+	parseThemeId,
 	publishRulesModalBody,
 	readEffectValue,
 	renderEffectValueInput as renderEffectValueInputShared,
 	renderSelectorReference,
 	showConfirmImport,
+	themeShareUrl,
 } from "@/utils/themeEditorShared";
 import type { EffectType, ThemeEffect } from "@/utils/types";
 import { getConfig, getUserDetails } from "@/utils/utilities";
@@ -1487,19 +1489,19 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 					: `<span class="text-success"><i class="fas fa-check me-1"></i>Published version updated!</span>`;
 			} else {
 				publishStatus.innerHTML = isPending
-					? `<div><span class="text-warning"><i class="fas fa-clock me-1"></i>Submitted for review</span><code class="ms-2" style="font-size:0.8em;">${publishedId}</code><button class="btn btn-sm btn-outline-secondary py-0 ms-1" id="kiln-te-copy-id"><i class="fas fa-copy me-1"></i>Copy ID</button></div><div class="text-muted small mt-1">Your theme includes content that must be approved before others can import it.</div>`
-					: `<span class="text-success me-2"><i class="fas fa-check me-1"></i>Published!</span><code class="me-2" style="font-size:0.8em;">${publishedId}</code><button class="btn btn-sm btn-outline-secondary py-0" id="kiln-te-copy-id"><i class="fas fa-copy me-1"></i>Copy ID</button>`;
+					? `<div><span class="text-warning"><i class="fas fa-clock me-1"></i>Submitted for review</span><code class="ms-2" style="font-size:0.8em;">${publishedId}</code><button class="btn btn-sm btn-outline-secondary py-0 ms-1" id="kiln-te-copy-id"><i class="fas fa-link me-1"></i>Copy Link</button></div><div class="text-muted small mt-1">Your theme includes content that must be approved before others can import it.</div>`
+					: `<span class="text-success me-2"><i class="fas fa-check me-1"></i>Published!</span><code class="me-2" style="font-size:0.8em;">${publishedId}</code><button class="btn btn-sm btn-outline-secondary py-0" id="kiln-te-copy-id"><i class="fas fa-link me-1"></i>Copy Link</button>`;
 				publishStatus
 					.querySelector("#kiln-te-copy-id")!
 					.addEventListener("click", () => {
-						navigator.clipboard.writeText(publishedId);
+						navigator.clipboard.writeText(themeShareUrl(publishedId));
 						const btn =
 							publishStatus.querySelector<HTMLButtonElement>(
 								"#kiln-te-copy-id",
 							)!;
 						btn.innerHTML = '<i class="fas fa-check me-1"></i>Copied!';
 						setTimeout(() => {
-							btn.innerHTML = '<i class="fas fa-copy me-1"></i>Copy ID';
+							btn.innerHTML = '<i class="fas fa-link me-1"></i>Copy Link';
 						}, 2000);
 					});
 			}
@@ -1542,6 +1544,12 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 			});
 
 			if (!savedTheme.importedSlug && savedTheme.publishedSlug) {
+				const shareBtn = addMenuItem("Copy Share Link", "fas fa-link");
+				shareBtn.addEventListener("click", () => {
+					navigator.clipboard.writeText(themeShareUrl(savedTheme.publishedSlug!));
+					publishStatus.innerHTML =
+						'<span class="text-success"><i class="fas fa-check me-1"></i>Share link copied!</span>';
+				});
 				const unpublishBtn = addMenuItem(
 					"Unpublish",
 					"fas fa-cloud-arrow-down",
@@ -1813,7 +1821,8 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 	importLoadBtn.addEventListener("click", async () => {
 		const raw = importInput.value.trim();
 		if (!raw) return;
-		const id = raw.split("/").pop()!;
+		const id = parseThemeId(raw);
+		if (!id) return;
 		importLoadBtn.disabled = true;
 		importStatus.textContent = "Loading…";
 		importStatus.className = "small text-muted mb-2";

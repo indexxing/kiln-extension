@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { PolyTrack } from "@kiln/schemas";
+import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
 import { sendMessage } from "@/utils/messaging";
 import type { ForumSearchFilters } from "@/utils/types";
@@ -37,10 +38,10 @@ export const CATEGORIES = [
 	{ id: 10, name: "Scripting", color: "#7b82e8" },
 	{ id: 11, name: "Cobras", color: "#517f37" },
 	{ id: 12, name: "Phantoms", color: "#3741ce" },
-	{ id: 13, name: "Smeagle", color: "#1aff00" },
+	{ id: 13, name: "Sneak peeks", color: "#ff8ffd" },
 ];
 
-const HIDDEN_CATEGORY_IDS = [11, 12, 13];
+const HIDDEN_CATEGORY_IDS = [11, 12];
 
 const SORT_OPTIONS = [
 	{ value: "relevance", label: "Relevance" },
@@ -146,7 +147,7 @@ export function renderEntry(
 				console.error("[Kiln] Failed to resolve reply link:", result.message);
 				return;
 			}
-			const url = new URL(result.data, "https://polytrack.top").href;
+			const url = new URL(result.data, endpoints.polytrack).href;
 			if (openInNewTab) window.open(url, "_blank", "noopener,noreferrer");
 			else window.location.href = url;
 		} finally {
@@ -391,11 +392,21 @@ export async function advancedForumSearch(
 		}));
 	};
 
+	const resolveAuthorIds = async (ids: number[]): Promise<Chip[]> => {
+		const unique = [...new Set(ids)].slice(0, 50);
+		if (unique.length === 0) return [];
+		const result = await sendMessage("getUsernames", unique);
+		const names = result.ok ? result.data : {};
+		return unique.map((id) => ({ id, label: names[id] ?? `#${id}` }));
+	};
+
 	const resolveAuthor = async (text: string): Promise<Chip | null> => {
 		const trimmed = text.trim();
 		if (!trimmed) return null;
-		if (/^\d+$/.test(trimmed))
-			return { id: Number(trimmed), label: `#${trimmed}` };
+		if (/^\d+$/.test(trimmed)) {
+			const [chip] = await resolveAuthorIds([Number(trimmed)]);
+			return chip ?? null;
+		}
 
 		const result = await sendMessage("findUserByUsername", trimmed);
 		if (!result.ok) return null;
@@ -499,7 +510,7 @@ export async function advancedForumSearch(
 		if (suggest) {
 			dropdown = document.createElement("div");
 			dropdown.className =
-				"list-group position-absolute w-100 mt-1 shadow-sm d-none";
+				"kiln-autocomplete-dropdown list-group position-absolute w-100 mt-1 shadow-sm d-none";
 			dropdown.style.zIndex = "1000";
 			dropdown.style.maxHeight = "220px";
 			dropdown.style.overflowY = "auto";
@@ -536,7 +547,8 @@ export async function advancedForumSearch(
 					for (const candidate of results) {
 						const item = document.createElement("button");
 						item.type = "button";
-						item.className = "list-group-item list-group-item-action py-1 px-2";
+						item.className =
+							"kiln-autocomplete-item list-group-item list-group-item-action flex-shrink-0 py-1 px-2";
 						item.textContent = candidate.label;
 						item.addEventListener("mousedown", (event) => {
 							event.preventDefault();
@@ -852,10 +864,11 @@ export async function advancedForumSearch(
 			if (resolved) authors.add(resolved);
 		}
 		if (authorIdsParam) {
-			for (const idText of authorIdsParam.split(",")) {
-				const id = Number(idText);
-				if (Number.isFinite(id)) authors.add({ id, label: `#${id}` });
-			}
+			const ids = authorIdsParam
+				.split(",")
+				.map(Number)
+				.filter((id) => Number.isInteger(id) && id > 0);
+			for (const chip of await resolveAuthorIds(ids)) authors.add(chip);
 		}
 		if (inParam) {
 			const resolved = resolveCategory(inParam);
@@ -1024,7 +1037,7 @@ export async function myPosts(showDisclosures: boolean) {
 				page,
 				search: "",
 				sort: sortSelect.value,
-				type: repliesCheckbox.checked ? "both" : DEFAULT_TYPE,
+				type: repliesCheckbox.checked ? "both" : "thread",
 				authorIds: [userId],
 				categoryIds: [],
 				postedAfter: "",

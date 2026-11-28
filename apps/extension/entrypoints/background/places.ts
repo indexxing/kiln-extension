@@ -17,6 +17,7 @@
 import { Extension, PolyTrack, Polytoria } from "@kiln/schemas";
 import type { Runtime } from "webextension-polyfill";
 import z from "zod";
+import { endpoints } from "@/utils/endpoints";
 import { onMessage, sendMessage } from "@/utils/messaging";
 import metadata from "@/utils/static/metadata.json";
 import { _reviewUpvoteThreshold } from "@/utils/storage";
@@ -640,7 +641,7 @@ onMessage(
 				`${placeId}-${metric}-${start}-${stop}-${win}`,
 				() =>
 					safeFetch(
-						`https://polytrack.top/api/charts/world/${placeId}/stats?metric=${metric}&start=${encodeURIComponent(start)}&stop=${encodeURIComponent(stop)}&window=${win}`,
+						`${endpoints.polytrack}api/charts/world/${placeId}/stats?metric=${metric}&start=${encodeURIComponent(start)}&stop=${encodeURIComponent(stop)}&window=${win}`,
 						PolyTrack.WorldStatsChartApiSchema,
 					),
 				60 * 1000,
@@ -658,7 +659,7 @@ onMessage(
 				`${placeId}-${start}-${stop}-${win}`,
 				() =>
 					safeFetch(
-						`https://polytrack.top/api/charts/world/${placeId}/ingame?start=${encodeURIComponent(start)}&stop=${encodeURIComponent(stop)}&window=${win}`,
+						`${endpoints.polytrack}api/charts/world/${placeId}/ingame?start=${encodeURIComponent(start)}&stop=${encodeURIComponent(stop)}&window=${win}`,
 						PolyTrack.WorldIngameChartApiSchema,
 					),
 				60 * 1000,
@@ -1227,7 +1228,7 @@ onMessage("getWorldVersions", ({ data }) =>
 			async (missingKeys) => {
 				const missingIds = missingKeys.map((key) => key.replace(/^world-/, ""));
 				const versions = await safeFetch(
-					`https://polytrack.top/api/worlds/kiln/world-version`,
+					`${endpoints.polytrack}api/worlds/kiln/world-version`,
 					z.record(z.string(), z.enum(["1.0", "2.0"]).nullable()),
 					{
 						method: "POST",

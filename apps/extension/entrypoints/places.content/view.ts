@@ -648,6 +648,96 @@ export async function activeChallenges(showDisclosures: boolean) {
 	sendMessage("registerBootstrapElements");
 }
 
+// Preference options -> ranking knobs. "balanced" and "slight" match the API's
+// tuned defaults (alpha 0.6, beta 0.25), so the default settings send nothing extra.
+const RECS_POPULARITY: Record<string, number | undefined> = {
+	lesserKnown: 0.9,
+	balanced: undefined,
+	popular: 0,
+};
+const RECS_NEWNESS: Record<string, number | undefined> = {
+	strong: 0.75,
+	slight: undefined,
+	none: 0,
+};
+
+export async function placeRecommendations(
+	userId: number,
+	config: { popularity?: string; newness?: string; safePicks?: boolean },
+	showDisclosures: boolean,
+) {
+	const result = await sendMessage("getPlaceRecommendations", {
+		placeId: placeID,
+		userId: userId || null,
+		limit: 8,
+		ranking: {
+			alpha: RECS_POPULARITY[config?.popularity ?? "balanced"],
+			beta: RECS_NEWNESS[config?.newness ?? "slight"],
+			novelShare: config?.safePicks === false ? 1 : undefined,
+		},
+	});
+	if (!result.ok || result.data.data.recommendations.length === 0) return;
+
+	const anchor = document.getElementById("place-tabs")?.closest(".card");
+	if (!anchor) return;
+	if (document.querySelector('[data-kiln="place-recommendations"]')) return;
+
+	const { source, recommendations } = result.data.data;
+	const subtitle =
+		source === "rising"
+			? "Rising new worlds"
+			: "Players of this world also enjoyed";
+
+	// Polytoria's default world icon, used when a world has none
+	const DEFAULT_ICON = "https://cdn.polytoria.com/static/dft2-DBQ3ipQw.png";
+
+	const tagBadge = (tag: string | null) => {
+		if (tag === "early_gem")
+			return '<span class="badge bg-success">Early gem</span>';
+		if (tag === "new")
+			return '<span class="badge bg-warning text-dark">New</span>';
+		return "";
+	};
+
+	// Same markup as Polytoria's native place-card strips (e.g. on the home page).
+	// scrollFade/scrollFadeContainer are left out: Polytoria's script drives their
+	// opacity only for cards present at page load.
+	const items = recommendations
+		.map((rec) => {
+			const name = escapeHtml(rec.name ?? `World ${rec.placeId}`);
+			const icon = escapeHtml(rec.thumbnailUrl ?? DEFAULT_ICON);
+			return `
+				<a href="/places/${rec.placeId}">
+					<div class="card me-2 place-card force-desktop text-center mb-2">
+						<div class="card-body">
+							<img src="${icon}" class="place-card-image" alt="" loading="lazy">
+							<div>
+								<div class="mt-2 mb-1 place-card-title">${name}</div>
+								${tagBadge(rec.tag)}
+							</div>
+						</div>
+					</div>
+				</a>`;
+		})
+		.join("");
+
+	const section = document.createElement("div");
+	section.className = "mt-3";
+	section.dataset.kiln = "place-recommendations";
+	section.innerHTML = `
+		<h6 class="mb-2">
+			<i class="fas fa-compass me-1"></i> Recommended Worlds${kilnDisclosureBadgeHtml(showDisclosures)}
+			<span class="small text-muted fw-normal ms-1">${subtitle}</span>
+		</h6>
+		<div class="card card-dash mcard mb-3">
+			<div class="card-body p-0 m-1" style="overflow-x:auto">
+				<div class="d-flex">${items}</div>
+			</div>
+		</div>`;
+	anchor.after(section);
+	sendMessage("registerBootstrapElements");
+}
+
 export async function playtimeTracking(
 	userId: number,
 	showDisclosures: boolean,

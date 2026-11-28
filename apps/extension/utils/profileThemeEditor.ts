@@ -71,6 +71,9 @@ import {
 	AMBIENT_TYPES,
 	ambientDefaultColor,
 	CARD_PRESET_OPACITY,
+	CHRISTMAS_AMBIENT_TYPES,
+	CHRISTMAS_POINTER_CLICKS,
+	CHRISTMAS_POINTER_TRAILS,
 	HALLOWEEN_AMBIENT_TYPES,
 	HALLOWEEN_POINTER_CLICKS,
 	HALLOWEEN_POINTER_TRAILS,
@@ -169,10 +172,23 @@ function usesThanksgivingEffects(extras: ProfileThemeExtras): boolean {
 	);
 }
 
+const CHRISTMAS_FLAG = "features.customProfileThemes.christmasEffects";
+
+function usesChristmasEffects(extras: ProfileThemeExtras): boolean {
+	return (
+		CHRISTMAS_AMBIENT_TYPES.some((t) => t.key === extras.ambient?.type) ||
+		CHRISTMAS_POINTER_CLICKS.some(
+			(t) => t.key === extras.pointerEffects?.click,
+		) ||
+		CHRISTMAS_POINTER_TRAILS.some((t) => t.key === extras.pointerEffects?.trail)
+	);
+}
+
 function sanitizeImportedExtras(
 	data: Record<string, any>,
 	allowHalloween: boolean,
 	allowThanksgiving: boolean,
+	allowChristmas: boolean,
 	maxStickers: number,
 	maxNotes: number,
 ): ProfileThemeExtras {
@@ -182,16 +198,19 @@ function sanitizeImportedExtras(
 		...AMBIENT_TYPE_KEYS,
 		...(allowHalloween ? HALLOWEEN_AMBIENT_TYPES.map((t) => t.key) : []),
 		...(allowThanksgiving ? THANKSGIVING_AMBIENT_TYPES.map((t) => t.key) : []),
+		...(allowChristmas ? CHRISTMAS_AMBIENT_TYPES.map((t) => t.key) : []),
 	];
 	const clickOptions: string[] = [
 		...POINTER_CLICK_OPTIONS,
 		...(allowHalloween ? HALLOWEEN_POINTER_CLICKS.map((t) => t.key) : []),
 		...(allowThanksgiving ? THANKSGIVING_POINTER_CLICKS.map((t) => t.key) : []),
+		...(allowChristmas ? CHRISTMAS_POINTER_CLICKS.map((t) => t.key) : []),
 	];
 	const trailOptions: string[] = [
 		...POINTER_TRAIL_OPTIONS,
 		...(allowHalloween ? HALLOWEEN_POINTER_TRAILS.map((t) => t.key) : []),
 		...(allowThanksgiving ? THANKSGIVING_POINTER_TRAILS.map((t) => t.key) : []),
+		...(allowChristmas ? CHRISTMAS_POINTER_TRAILS.map((t) => t.key) : []),
 	];
 
 	const usernameStyle =
@@ -552,6 +571,13 @@ async function doOpenProfileThemeEditor({
 	const thanksgivingEnabled =
 		getFlag(config?.flags, THANKSGIVING_FLAG) ||
 		usesThanksgivingEffects(workingExtras);
+	const christmasEnabled =
+		getFlag(config?.flags, CHRISTMAS_FLAG) ||
+		usesChristmasEffects(workingExtras);
+	const christmasOptions = (options: { key: string; label: string }[]) =>
+		christmasEnabled
+			? `<optgroup label="Christmas">${options.map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}</optgroup>`
+			: "";
 	const thanksgivingOptions = (options: { key: string; label: string }[]) =>
 		thanksgivingEnabled
 			? `<optgroup label="Thanksgiving">${options.map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}</optgroup>`
@@ -968,6 +994,7 @@ async function doOpenProfileThemeEditor({
 								${AMBIENT_TYPES.map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}
 								${halloweenOptions(HALLOWEEN_AMBIENT_TYPES)}
 								${thanksgivingOptions(THANKSGIVING_AMBIENT_TYPES)}
+								${christmasOptions(CHRISTMAS_AMBIENT_TYPES)}
 							</select>
 						</div>
 						<div class="col-6">
@@ -1107,6 +1134,7 @@ async function doOpenProfileThemeEditor({
 								<option value="confetti">Confetti</option>
 								${halloweenOptions(HALLOWEEN_POINTER_CLICKS)}
 								${thanksgivingOptions(THANKSGIVING_POINTER_CLICKS)}
+								${christmasOptions(CHRISTMAS_POINTER_CLICKS)}
 							</select>
 						</div>
 						<div class="col-6">
@@ -1119,6 +1147,7 @@ async function doOpenProfileThemeEditor({
 								<option value="glow">Glow</option>
 								${halloweenOptions(HALLOWEEN_POINTER_TRAILS)}
 								${thanksgivingOptions(THANKSGIVING_POINTER_TRAILS)}
+								${christmasOptions(CHRISTMAS_POINTER_TRAILS)}
 							</select>
 						</div>
 					</div>
@@ -1539,6 +1568,7 @@ async function doOpenProfileThemeEditor({
 			loadFrom(serverTheme, extrasFromTheme(serverTheme));
 			syncInputs();
 			refreshPreview();
+			markClean();
 		}
 		updateStateBadge();
 		setStatus("");
@@ -1643,7 +1673,19 @@ async function doOpenProfileThemeEditor({
 		syncExtrasInputs();
 	}
 
+	let publishedBaseline = "";
+	function markClean() {
+		publishedBaseline = JSON.stringify(slotSnapshot());
+	}
+	function onBeforeUnload(e: BeforeUnloadEvent) {
+		if (JSON.stringify(slotSnapshot()) === publishedBaseline) return;
+		e.preventDefault();
+		e.returnValue = "";
+	}
+	window.addEventListener("beforeunload", onBeforeUnload);
+
 	async function closeSidebar() {
+		window.removeEventListener("beforeunload", onBeforeUnload);
 		clearTimeout(autosaveTimer);
 		await autosaveRunning;
 		await autosaveToSlot();
@@ -2174,6 +2216,7 @@ async function doOpenProfileThemeEditor({
 					data,
 					halloweenEnabled,
 					thanksgivingEnabled,
+					christmasEnabled,
 					maxStickers,
 					maxNotes,
 				),
@@ -2559,6 +2602,7 @@ async function doOpenProfileThemeEditor({
 			enabled: saved.enabled,
 			approvalStatus: saved.approvalStatus,
 		};
+		markClean();
 		updateStateBadge();
 		setStatus(
 			saved.approvalStatus === "pending"
@@ -2617,6 +2661,7 @@ async function doOpenProfileThemeEditor({
 		syncInputs();
 		applyKilnTheme(null);
 		clearProfileExtras();
+		markClean();
 		updateStateBadge();
 		setStatus('<span class="text-muted">Profile theme deleted.</span>');
 		await refreshSlots();
@@ -3340,5 +3385,6 @@ async function doOpenProfileThemeEditor({
 	updateStateBadge();
 	renderSlots();
 	refreshPreview();
+	markClean();
 	if (themeLoadFailed) showLoadError();
 }

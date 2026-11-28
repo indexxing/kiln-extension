@@ -15,9 +15,14 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { Extension } from "@kiln/schemas";
+import errorIcon from "@/assets/error.svg";
 import { endpoints } from "@/utils/endpoints";
 import { sendMessage } from "@/utils/messaging";
-import { createKilnDisclosureBadge, getConfig } from "@/utils/utilities";
+import {
+	createKilnDisclosureBadge,
+	getConfig,
+	openVerificationModal,
+} from "@/utils/utilities";
 
 type LibraryAddon = Extension.AddonLibraryApi["data"][number];
 type AddonCapability = LibraryAddon["capabilities"][number];
@@ -108,6 +113,16 @@ function capabilityBadges(capabilities: AddonCapability[]): HTMLElement {
 	return row;
 }
 
+function thumbnailTile(addon: LibraryAddon): HTMLElement {
+	if (!addon.thumbnailUrl)
+		return el("div", { class: "kiln-addon-tile" }, icon("fas fa-puzzle-piece"));
+	return el(
+		"div",
+		{ class: "kiln-addon-tile has-image" },
+		el("img", { src: addon.thumbnailUrl, alt: "", loading: "lazy" }),
+	);
+}
+
 function authorName(addon: LibraryAddon): string {
 	return addon.username ?? `User ${addon.userId}`;
 }
@@ -134,10 +149,138 @@ function injectLibraryStyles() {
 			font-size: 3rem;
 			opacity: 0.6;
 		}
+		.kiln-addon-tile img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			border-radius: inherit;
+		}
+		.kiln-addon-tile.has-image {
+			opacity: 1;
+		}
+		.kiln-addon-modal-thumb {
+			width: 96px;
+			height: 96px;
+			flex-shrink: 0;
+			object-fit: cover;
+			border-radius: 0.75rem;
+		}
+		.kiln-addon-modal-thumb.placeholder {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 2.25rem;
+			background: rgba(255, 255, 255, 0.06);
+			opacity: 0.7;
+		}
+		.kiln-addon-body {
+			flex: 1 1 auto;
+			min-height: 0;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 1.25rem;
+			padding: 1.5rem;
+		}
+		.kiln-addon-hero {
+			display: flex;
+			align-items: flex-start;
+			gap: 1rem;
+		}
+		.kiln-addon-hero-text {
+			flex: 1;
+			min-width: 0;
+		}
+		.kiln-addon-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.25rem;
+			padding: 0.2rem 0.6rem;
+			font-size: 0.75rem;
+			border-radius: 999px;
+			background: rgba(255, 255, 255, 0.08);
+		}
+		.kiln-addon-changelog {
+			padding: 0.75rem 1rem;
+			font-size: 0.875rem;
+			border-left: 3px solid var(--bs-primary, #3b82f6);
+			border-radius: 0.25rem;
+			background: rgba(255, 255, 255, 0.04);
+		}
+		.kiln-addon-heading {
+			margin-bottom: 0.5rem;
+			font-size: 0.75rem;
+			font-weight: 600;
+			letter-spacing: 0.05em;
+			text-transform: uppercase;
+			opacity: 0.6;
+		}
+		.kiln-addon-caps {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+		}
+		.kiln-addon-cap {
+			display: flex;
+			align-items: center;
+			gap: 0.75rem;
+			padding: 0.6rem 0.75rem;
+			border-radius: 0.6rem;
+			background: rgba(255, 255, 255, 0.05);
+		}
+		.kiln-addon-cap.high {
+			background: rgba(255, 193, 7, 0.1);
+		}
+		.kiln-addon-cap-icon {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 2rem;
+			height: 2rem;
+			flex-shrink: 0;
+			border-radius: 0.5rem;
+			background: rgba(255, 255, 255, 0.08);
+		}
+		.kiln-addon-cap.high .kiln-addon-cap-icon {
+			color: var(--bs-warning, #ffc107);
+			background: rgba(255, 193, 7, 0.15);
+		}
+		.kiln-addon-details summary {
+			cursor: pointer;
+			font-size: 0.8rem;
+			opacity: 0.7;
+		}
+		.kiln-addon-tech {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			margin-top: 0.5rem;
+			font-size: 0.75rem;
+			word-break: break-all;
+		}
+		.kiln-addon-notice {
+			display: flex;
+			gap: 0.6rem;
+			padding: 0.6rem 0.75rem;
+			font-size: 0.8rem;
+			border-radius: 0.6rem;
+			background: rgba(255, 255, 255, 0.05);
+		}
+		.kiln-addon-notice > i {
+			margin-top: 0.15rem;
+		}
+		.kiln-addon-footer {
+			flex: 0 0 auto;
+			display: flex;
+			flex-direction: column;
+			gap: 0.75rem;
+			padding: 1rem 1.5rem;
+			border-top: 1px solid rgba(255, 255, 255, 0.1);
+		}
 		.kiln-addon-modal {
 			position: fixed;
 			inset: 0;
-			z-index: 1060;
+			z-index: 2147483000;
 			display: flex;
 			align-items: center;
 			justify-content: center;
@@ -148,7 +291,10 @@ function injectLibraryStyles() {
 			width: 100%;
 			max-width: 560px;
 			max-height: 100%;
-			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			margin: 0;
 		}
 	`;
 	document.head.append(style);
@@ -171,7 +317,8 @@ function openAddonModal(
 		class: "form-control form-control-sm mb-2",
 		rows: "3",
 		maxlength: "500",
-		placeholder: "Tell us what's wrong (optional)",
+		placeholder: "What is wrong with the addon?",
+		required: true,
 		"aria-label": "Report details",
 	});
 	const reportSubmit = el(
@@ -181,7 +328,7 @@ function openAddonModal(
 	);
 	const reportForm = el(
 		"form",
-		{ class: "mt-3 d-none" },
+		{ class: "d-none" },
 		reportCategory,
 		reportDetails,
 		reportSubmit,
@@ -189,6 +336,12 @@ function openAddonModal(
 	);
 	reportForm.addEventListener("submit", async (event) => {
 		event.preventDefault();
+		const details = reportDetails.value.trim();
+		if (!details) {
+			reportStatus.className = "small mt-2 text-danger";
+			reportStatus.textContent = "Tell us what is wrong with the addon.";
+			return;
+		}
 		reportSubmit.disabled = true;
 		reportStatus.className = "small mt-2 text-muted";
 		reportStatus.textContent = "Sending…";
@@ -196,7 +349,7 @@ function openAddonModal(
 			userId,
 			id: addon.id,
 			category: reportCategory.value as ReportCategory,
-			details: reportDetails.value.trim() || undefined,
+			details,
 		});
 		if (result.ok) {
 			reportStatus.className = "small mt-2 text-success";
@@ -245,14 +398,16 @@ function openAddonModal(
 
 	const capabilityList = el(
 		"ul",
-		{ class: "list-unstyled mb-3" },
+		{ class: "kiln-addon-caps list-unstyled mb-0" },
 		...addon.capabilities.map((capability) =>
 			el(
 				"li",
-				{ class: "mb-2 d-flex gap-2" },
+				{
+					class: `kiln-addon-cap${capability.risk === "high" ? " high" : ""}`,
+				},
 				el(
 					"span",
-					{ class: capabilityClass(capability) },
+					{ class: "kiln-addon-cap-icon" },
 					capabilityIcon(capability),
 				),
 				el(
@@ -267,90 +422,149 @@ function openAddonModal(
 
 	const closeButton = el("button", {
 		type: "button",
-		class: "btn-close btn-close-white",
+		class: "btn-close btn-close-white flex-shrink-0",
 		"aria-label": "Close",
 	});
 
-	const descriptionBlock = el(
-		"p",
-		{ class: "mb-3", style: "white-space: pre-wrap;" },
-		addon.description,
+	const chip = (iconClasses: string, text: string) =>
+		el("span", { class: "kiln-addon-chip" }, icon(iconClasses), text);
+
+	const thumb = addon.thumbnailUrl
+		? el("img", {
+				src: addon.thumbnailUrl,
+				alt: "",
+				class: "kiln-addon-modal-thumb",
+			})
+		: el(
+				"div",
+				{ class: "kiln-addon-modal-thumb placeholder" },
+				icon("fas fa-puzzle-piece"),
+			);
+
+	const hero = el(
+		"div",
+		{ class: "kiln-addon-hero" },
+		thumb,
+		el(
+			"div",
+			{ class: "kiln-addon-hero-text" },
+			el("h4", { class: "mb-1 text-break" }, addon.name),
+			el(
+				"div",
+				{ class: "text-muted small mb-2" },
+				"by ",
+				el(
+					"a",
+					{ href: `/users/${addon.userId}`, class: "text-reset fw-semibold" },
+					authorName(addon),
+				),
+			),
+			el(
+				"div",
+				{ class: "d-flex flex-wrap gap-2" },
+				chip("fas fa-tag fa-fw", `v${addon.version}`),
+				chip(
+					"fas fa-download fa-fw",
+					`${addon.downloads} download${addon.downloads === 1 ? "" : "s"}`,
+				),
+				chip("fas fa-circle-check fa-fw", formatDate(addon.reviewedAt)),
+			),
+		),
+		closeButton,
+	);
+
+	const section = (heading: string, ...children: (Node | null)[]) =>
+		el(
+			"div",
+			{ class: "kiln-addon-section" },
+			el("div", { class: "kiln-addon-heading" }, heading),
+			...children,
+		);
+
+	const technical = el(
+		"details",
+		{ class: "kiln-addon-details" },
+		el("summary", {}, "Technical details"),
+		el(
+			"div",
+			{ class: "kiln-addon-tech" },
+			addon.domains.length > 0
+				? el(
+						"div",
+						{},
+						el("div", { class: "text-muted" }, "Websites in its code"),
+						el("div", {}, addon.domains.join(", ")),
+					)
+				: null,
+			el(
+				"div",
+				{},
+				el("div", { class: "text-muted" }, "Addon ID"),
+				el("div", {}, addon.identifier),
+			),
+			el(
+				"div",
+				{},
+				el("div", { class: "text-muted" }, "SHA-256"),
+				el("div", {}, addon.sha256),
+			),
+		),
 	);
 
 	const card = el(
 		"div",
-		{ class: "card mcard p-4" },
+		{ class: "card mcard" },
 		el(
 			"div",
-			{ class: "d-flex justify-content-between align-items-start gap-3 mb-1" },
-			el("h4", { class: "mb-0 text-break" }, addon.name),
-			closeButton,
+			{ class: "kiln-addon-body" },
+			hero,
+			el(
+				"p",
+				{ class: "mb-0", style: "white-space: pre-wrap;" },
+				addon.description,
+			),
+			addon.changelog
+				? el(
+						"div",
+						{ class: "kiln-addon-changelog" },
+						el("strong", {}, `What's new in v${addon.version}`),
+						el("div", { style: "white-space: pre-wrap;" }, addon.changelog),
+					)
+				: null,
+			section(
+				"Permissions",
+				addon.capabilities.length > 0
+					? capabilityList
+					: el(
+							"p",
+							{ class: "small text-muted mb-0" },
+							"The scan didn't find any sensitive API use.",
+						),
+			),
+			technical,
+			reportForm,
 		),
 		el(
-			"small",
-			{ class: "text-muted d-block mb-3" },
-			"by ",
+			"div",
+			{ class: "kiln-addon-footer" },
 			el(
-				"a",
-				{ href: `/users/${addon.userId}`, class: "text-reset" },
-				authorName(addon),
+				"div",
+				{ class: "kiln-addon-notice", role: "note" },
+				icon("fas fa-triangle-exclamation text-warning"),
+				disclaimer,
 			),
-			` · v${addon.version} · ${addon.downloads} download${addon.downloads === 1 ? "" : "s"} · Reviewed ${formatDate(addon.reviewedAt)}`,
-		),
-		descriptionBlock,
-		addon.changelog
-			? el(
-					"p",
-					{ class: "small text-muted mb-3", style: "white-space: pre-wrap;" },
-					el("strong", {}, `What's new in v${addon.version}: `),
-					addon.changelog,
-				)
-			: null,
-		el("h6", {}, "What this addon can do"),
-		addon.capabilities.length > 0
-			? capabilityList
-			: el(
-					"p",
-					{ class: "small text-muted mb-3" },
-					"The scan didn't find any sensitive API use.",
+			el(
+				"div",
+				{ class: "form-check" },
+				accept,
+				el(
+					"label",
+					{ class: "form-check-label small", for: "kiln-addon-accept" },
+					"I understand, and I'm responsible for what I install.",
 				),
-		addon.domains.length > 0
-			? el(
-					"div",
-					{ class: "mb-3" },
-					el("h6", {}, "Websites mentioned in its code"),
-					el(
-						"small",
-						{ class: "text-muted text-break" },
-						addon.domains.join(", "),
-					),
-				)
-			: null,
-		el(
-			"div",
-			{ class: "small text-muted mb-3 text-break" },
-			`Addon ID: ${addon.identifier}`,
-			el("br"),
-			`SHA-256: ${addon.sha256}`,
-		),
-		el(
-			"div",
-			{ class: "alert alert-warning small mb-3", role: "alert" },
-			icon("fas fa-triangle-exclamation me-1"),
-			disclaimer,
-		),
-		el(
-			"div",
-			{ class: "form-check mb-3" },
-			accept,
-			el(
-				"label",
-				{ class: "form-check-label small", for: "kiln-addon-accept" },
-				"I understand, and I'm responsible for what I install.",
 			),
+			el("div", { class: "d-flex gap-2 flex-wrap" }, download, reportToggle),
 		),
-		el("div", { class: "d-flex gap-2 flex-wrap" }, download, reportToggle),
-		reportForm,
 	);
 
 	const overlay = el(
@@ -412,7 +626,7 @@ export function addonLibrary(userId: number, showDisclosures: boolean) {
 				el(
 					"div",
 					{ class: "p-2", style: "width: 128px; max-width: 100%;" },
-					el("div", { class: "kiln-addon-tile" }, icon("fas fa-puzzle-piece")),
+					thumbnailTile(addon),
 				),
 			),
 			el("h6", { class: "text-truncate mb-0" }, addon.name),
@@ -427,7 +641,7 @@ export function addonLibrary(userId: number, showDisclosures: boolean) {
 			{ class: "col-auto mb-3 itemCardCont", "data-kiln-addon": "card" },
 			el(
 				"div",
-				{ style: "width: 150px; max-width: 150px;" },
+				{},
 				link,
 				el(
 					"small",
@@ -663,6 +877,12 @@ export function addonLibrary(userId: number, showDisclosures: boolean) {
 	}
 }
 
+function formatBytes(bytes: number): string {
+	return bytes >= 1024 * 1024
+		? `${+(bytes / (1024 * 1024)).toFixed(1)} MB`
+		: `${Math.round(bytes / 1024)} KB`;
+}
+
 function readAsBase64(file: File): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
@@ -719,6 +939,13 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 		accept: ".ptaddon",
 		required: true,
 	});
+	const thumbnailLimit = config?.limits.maxAddonThumbnailBytes ?? 524288;
+	const thumbnailInput = el("input", {
+		type: "file",
+		class: "form-control",
+		id: "kiln-addon-thumbnail",
+		accept: "image/png,image/jpeg,image/gif,image/webp",
+	});
 	const nameInput = el("input", {
 		type: "text",
 		class: "form-control",
@@ -774,6 +1001,11 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 		usage,
 		field("kiln-addon-file", "Addon file (.ptaddon, up to 5 MB)", fileInput),
 		field("kiln-addon-name", "Name", nameInput),
+		field(
+			"kiln-addon-thumbnail",
+			`Thumbnail (optional, PNG, JPEG, GIF or WebP, up to ${formatBytes(thumbnailLimit)})`,
+			thumbnailInput,
+		),
 		field("kiln-addon-description", "Description", descriptionInput),
 		field("kiln-addon-changelog", "What's new (optional)", changelogInput),
 		el(
@@ -799,30 +1031,38 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 	if (showDisclosures) title.append(" ", createKilnDisclosureBadge());
 
 	const listBody = el("div", {});
+	const verifyBtn = el(
+		"button",
+		{ class: "btn btn-dark", type: "button" },
+		"Verify Account",
+	);
+	verifyBtn.addEventListener("click", () => openVerificationModal());
+	const unlinked = el(
+		"div",
+		{ class: "card mcard align-items-center text-center p-3 mt-3 mb-0 d-none" },
+		el("img", { src: errorIcon, width: "100", height: "100" }),
+		el(
+			"p",
+			{ class: "text-muted mb-2" },
+			"Verify your account with Kiln to publish addons to the library!",
+		),
+		verifyBtn,
+	);
+	const intro = el(
+		"p",
+		{ class: "small text-muted mb-1" },
+		"Polytoria doesn't have an official addon library, so I decided to add one to Kiln! Any published addons only appear for people using Kiln.",
+	);
+	const yourAddonsHeading = el(
+		"h4",
+		{ class: "mx-4 m-lg-0 pb-lg-2 text-center text-lg-start" },
+		"Your Kiln Addons",
+	);
 	const panel = el(
 		"div",
 		{ id: "kiln-addon-publisher" },
-		el(
-			"div",
-			{ class: "card mcard p-4 mb-4" },
-			title,
-			el(
-				"p",
-				{ class: "small text-muted mb-1" },
-				"This form uploads to Kiln's community library for Polytoria 2.0 creator addons. Polytoria doesn't have an official addon library, so this isn't an official Polytoria upload, and your addon only appears to people using Kiln and Kiln's addon listings.",
-			),
-			el(
-				"p",
-				{ class: "small text-muted mb-3" },
-				"Every version is scanned automatically, then reviewed by hand before it goes live, and its detected access (such as web requests or project files) is shown publicly. To update an addon, upload a new version that registers the same addon ID.",
-			),
-			form,
-		),
-		el(
-			"h4",
-			{ class: "mx-4 m-lg-0 pb-lg-2 text-center text-lg-start" },
-			"Your Kiln Addons",
-		),
+		el("div", { class: "card mcard p-4 mb-4" }, title, intro, form, unlinked),
+		yourAddonsHeading,
 		listBody,
 	);
 	headingRow.before(panel);
@@ -832,6 +1072,244 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 			HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement
 		>("input, textarea, button"))
 			control.disabled = !enabled;
+	};
+
+	const buildEditor = (
+		addon: MyAddon,
+		live: NonNullable<MyAddon["live"]>,
+	): HTMLElement => {
+		const name = el("input", {
+			type: "text",
+			class: "form-control",
+			maxlength: "64",
+			required: true,
+		});
+		name.value = live.name;
+		const description = el("textarea", {
+			class: "form-control",
+			rows: "4",
+			maxlength: "2000",
+			required: true,
+		});
+		description.value = live.description;
+		const thumbnail = el("input", {
+			type: "file",
+			class: "form-control",
+			accept: "image/png,image/jpeg,image/gif,image/webp",
+		});
+		const removeThumbnail = el("input", {
+			type: "checkbox",
+			class: "form-check-input",
+		});
+		const save = el(
+			"button",
+			{ type: "submit", class: "btn btn-primary btn-sm" },
+			"Save changes",
+		);
+		const cancel = el(
+			"button",
+			{ type: "button", class: "btn btn-outline-secondary btn-sm" },
+			"Cancel",
+		);
+		const message = el("div", { class: "small", role: "status" });
+
+		const group = (label: string, control: HTMLElement) =>
+			el(
+				"div",
+				{ class: "mb-2" },
+				el("label", { class: "form-label small mb-1" }, label),
+				control,
+			);
+
+		const form = el(
+			"form",
+			{ class: "d-none mt-3 pt-3 border-top" },
+			el(
+				"p",
+				{ class: "small text-muted mb-2" },
+				"Changes to a live addon apply right away. To change its code, upload a new version instead.",
+			),
+			group("Name", name),
+			group("Description", description),
+			group(
+				`Thumbnail (optional, up to ${formatBytes(thumbnailLimit)})`,
+				thumbnail,
+			),
+			live.thumbnailUrl
+				? el(
+						"div",
+						{ class: "form-check mb-2" },
+						removeThumbnail,
+						el(
+							"label",
+							{ class: "form-check-label small" },
+							"Remove the current thumbnail",
+						),
+					)
+				: null,
+			el(
+				"div",
+				{ class: "d-flex gap-2 align-items-center" },
+				save,
+				cancel,
+				message,
+			),
+		);
+
+		cancel.addEventListener("click", () => form.classList.add("d-none"));
+		form.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			const file = thumbnail.files?.[0];
+			if (file && file.size > thumbnailLimit) {
+				message.className = "small text-danger";
+				message.textContent = `The thumbnail can be at most ${formatBytes(thumbnailLimit)}.`;
+				return;
+			}
+
+			const nextName = name.value.trim();
+			const nextDescription = description.value.trim();
+			const changes = {
+				name: nextName !== live.name ? nextName : undefined,
+				description:
+					nextDescription !== live.description ? nextDescription : undefined,
+				thumbnail: file ? await readAsBase64(file) : undefined,
+				removeThumbnail: !file && removeThumbnail.checked ? true : undefined,
+			};
+			if (Object.values(changes).every((value) => value === undefined)) {
+				message.className = "small text-muted";
+				message.textContent = "Nothing to change.";
+				return;
+			}
+
+			save.disabled = true;
+			message.className = "small text-muted";
+			message.textContent = "Saving…";
+			const result = await sendMessage("editMyAddon", {
+				userId,
+				id: addon.id,
+				...changes,
+			});
+			save.disabled = false;
+			if (!result.ok) {
+				message.className = "small text-danger";
+				message.textContent =
+					result.code === "NO_SESSION" ? NO_SESSION_MESSAGE : result.message;
+				return;
+			}
+			await refresh();
+		});
+
+		return form;
+	};
+
+	const buildUpdater = (addon: MyAddon): HTMLElement => {
+		const fileField = el("input", {
+			type: "file",
+			class: "form-control",
+			accept: ".ptaddon",
+			required: true,
+		});
+		const changelog = el("input", {
+			type: "text",
+			class: "form-control",
+			maxlength: "1000",
+			placeholder: "What's new in this version",
+		});
+		const upload = el(
+			"button",
+			{ type: "submit", class: "btn btn-primary btn-sm" },
+			"Upload version",
+		);
+		const cancel = el(
+			"button",
+			{ type: "button", class: "btn btn-outline-secondary btn-sm" },
+			"Cancel",
+		);
+		const message = el("div", { class: "small", role: "status" });
+
+		const form = el(
+			"form",
+			{ class: "d-none mt-3 pt-3 border-top" },
+			el(
+				"p",
+				{ class: "small text-muted mb-2" },
+				"The new version keeps the name, description and thumbnail. Increase Version in addonmeta.json. It goes live once it's approved.",
+			),
+			el(
+				"div",
+				{ class: "mb-2" },
+				el(
+					"label",
+					{ class: "form-label small mb-1" },
+					"Addon file (.ptaddon)",
+				),
+				fileField,
+			),
+			el(
+				"div",
+				{ class: "mb-2" },
+				el(
+					"label",
+					{ class: "form-label small mb-1" },
+					"What's new (optional)",
+				),
+				changelog,
+			),
+			el(
+				"div",
+				{ class: "d-flex gap-2 align-items-center" },
+				upload,
+				cancel,
+				message,
+			),
+		);
+
+		cancel.addEventListener("click", () => form.classList.add("d-none"));
+		form.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			const file = fileField.files?.[0];
+			if (!file) return;
+
+			message.className = "small text-danger";
+			if (!file.name.toLowerCase().endsWith(".ptaddon")) {
+				message.textContent = "Choose a .ptaddon file.";
+				return;
+			}
+			if (file.size > MAX_PACKAGE_BYTES) {
+				message.textContent = "Addons can be at most 5 MB.";
+				return;
+			}
+
+			upload.disabled = true;
+			message.className = "small text-muted";
+			message.textContent = "Uploading and scanning…";
+			try {
+				const result = await sendMessage("updateMyAddon", {
+					userId,
+					id: addon.id,
+					changelog: changelog.value.trim() || undefined,
+					content: await readAsBase64(file),
+				});
+				if (!result.ok) {
+					message.className = "small text-danger";
+					message.textContent =
+						result.code === "NO_SESSION" ? NO_SESSION_MESSAGE : result.message;
+					return;
+				}
+				await refresh();
+				setStatus(
+					`Version ${result.data.data.version} passed the scan and is waiting for review.`,
+					"success",
+				);
+			} catch (err) {
+				message.className = "small text-danger";
+				message.textContent = err instanceof Error ? err.message : String(err);
+			} finally {
+				upload.disabled = false;
+			}
+		});
+
+		return form;
 	};
 
 	const renderRow = (addon: MyAddon): HTMLElement => {
@@ -855,6 +1333,30 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 			if (result.ok) return refresh();
 			remove.disabled = false;
 			setStatus(result.message, "danger");
+		});
+
+		const edit = el(
+			"button",
+			{ type: "button", class: "btn btn-outline-secondary btn-sm" },
+			icon("fas fa-pen me-1"),
+			"Edit",
+		);
+		const editor = addon.live ? buildEditor(addon, addon.live) : null;
+		edit.addEventListener("click", () => {
+			updater.classList.add("d-none");
+			editor?.classList.toggle("d-none");
+		});
+
+		const update = el(
+			"button",
+			{ type: "button", class: "btn btn-outline-primary btn-sm" },
+			icon("fas fa-upload me-1"),
+			"New version",
+		);
+		const updater = buildUpdater(addon);
+		update.addEventListener("click", () => {
+			editor?.classList.add("d-none");
+			updater.classList.toggle("d-none");
 		});
 
 		const reason =
@@ -893,25 +1395,39 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 						: null,
 					capabilityBadges(addon.capabilities),
 				),
-				addon.status === "active" ? remove : null,
+				addon.status === "active"
+					? el(
+							"div",
+							{ class: "d-flex gap-2 flex-shrink-0" },
+							update,
+							addon.live ? edit : null,
+							remove,
+						)
+					: null,
 			),
+			editor,
+			updater,
 		);
 	};
 
 	const refresh = async () => {
 		const result = await sendMessage("getMyAddons", userId);
+		const isUnlinked = !result.ok && result.code === "NO_SESSION";
+		form.classList.toggle("d-none", isUnlinked);
+		unlinked.classList.toggle("d-none", !isUnlinked);
+		yourAddonsHeading.classList.toggle("d-none", isUnlinked);
+		listBody.classList.toggle("d-none", isUnlinked);
 		if (!result.ok) {
 			setFormEnabled(false);
 			usage.textContent = `You can publish up to ${fallbackLimit} addons.`;
 			ineligible.classList.remove("d-none");
-			ineligible.textContent =
-				result.code === "NO_SESSION" ? NO_SESSION_MESSAGE : result.message;
+			ineligible.textContent = result.message;
 			listBody.replaceChildren();
 			return;
 		}
 
 		const { items, used, limit, canPublish } = result.data.data;
-		usage.textContent = `You're using ${used} of ${limit} addon slots. Updates to an existing addon don't use a new slot.`;
+		usage.textContent = `You're using ${used} of ${limit} addon slots.`;
 		setFormEnabled(canPublish);
 		ineligible.classList.toggle("d-none", canPublish);
 		ineligible.textContent = canPublish
@@ -944,6 +1460,13 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 		if (file.size > MAX_PACKAGE_BYTES)
 			return setStatus("Addons can be at most 5 MB.", "danger");
 
+		const thumbnail = thumbnailInput.files?.[0];
+		if (thumbnail && thumbnail.size > thumbnailLimit)
+			return setStatus(
+				`The thumbnail can be at most ${formatBytes(thumbnailLimit)}.`,
+				"danger",
+			);
+
 		submit.disabled = true;
 		setStatus("Uploading and scanning…", "muted");
 		try {
@@ -953,6 +1476,7 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 				description: descriptionInput.value.trim(),
 				changelog: changelogInput.value.trim() || undefined,
 				content: await readAsBase64(file),
+				thumbnail: thumbnail ? await readAsBase64(thumbnail) : undefined,
 			});
 			if (!result.ok) {
 				setStatus(

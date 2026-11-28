@@ -625,6 +625,25 @@ body:has(.kiln-palette[open]) {
 	white-space: nowrap;
 }
 
+div.kiln-pm-title {
+	margin-left: 6px;
+}
+
+.kiln-pm-footer {
+	flex-shrink: 0;
+	padding: 8px 10px;
+	border-top: 1px solid var(--kiln-pm-border);
+	background-color: var(--kiln-pm-header-bg);
+	font-size: 0.75rem;
+	opacity: 0.7;
+	text-align: center;
+}
+
+.kiln-pm-footer a {
+	color: inherit;
+	text-decoration: underline;
+}
+
 a.kiln-pm-title:hover {
 	color: inherit;
 	text-decoration: underline;
@@ -713,7 +732,14 @@ a.kiln-pm-title:hover {
 }
 
 .kiln-pm-new .form-control {
+	flex-grow: 1;
 	min-width: 0;
+}
+
+.kiln-pm .btn-sm {
+	flex-shrink: 0;
+	padding: 6px 14px;
+	white-space: nowrap;
 }
 
 .kiln-pm-error {
@@ -724,6 +750,28 @@ a.kiln-pm-title:hover {
 
 .kiln-pm-error:empty {
 	display: none;
+}
+
+.kiln-pm-section {
+	padding: 10px 12px 4px;
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	opacity: 0.6;
+	text-transform: uppercase;
+}
+
+.kiln-pm-request-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.kiln-pm-start {
+	padding: 12px 20px 4px;
+	font-size: 0.78rem;
+	opacity: 0.6;
+	text-align: center;
 }
 
 .kiln-pm-empty {
@@ -811,11 +859,22 @@ a.kiln-pm-title:hover {
 }
 
 .kiln-pm-day {
-	align-self: center;
+	display: flex;
+	align-items: center;
+	align-self: stretch;
+	gap: 10px;
 	margin: 10px 0 6px;
 	font-size: 0.72rem;
 	font-weight: 600;
 	opacity: 0.6;
+}
+
+.kiln-pm-day::before,
+.kiln-pm-day::after {
+	content: "";
+	flex-grow: 1;
+	height: 1px;
+	background-color: var(--kiln-pm-border);
 }
 
 .kiln-pm-row {
@@ -921,6 +980,21 @@ a.kiln-pm-title:hover {
 	opacity: 1;
 }
 
+.kiln-pm-meta-actions {
+	display: flex;
+	flex-basis: 100%;
+	align-items: center;
+	gap: 6px;
+}
+
+.kiln-pm-row--mine .kiln-pm-meta-actions {
+	justify-content: flex-end;
+}
+
+.kiln-pm-meta-actions > .kiln-pm-meta-sep {
+	opacity: 0.4;
+}
+
 .kiln-pm-link {
 	padding: 0;
 	border: 0;
@@ -933,21 +1007,6 @@ a.kiln-pm-title:hover {
 
 .kiln-pm-link:hover {
 	opacity: 1;
-}
-
-.kiln-pm-report-link {
-	opacity: 0;
-}
-
-.kiln-pm-row:hover .kiln-pm-report-link,
-.kiln-pm-row:focus-within .kiln-pm-report-link {
-	opacity: 0.75;
-}
-
-@media (hover: none) {
-	.kiln-pm-report-link {
-		opacity: 0.75;
-	}
 }
 
 .kiln-pm-composer {
@@ -981,11 +1040,35 @@ a.kiln-pm-title:hover {
 	height: 38px;
 }
 
-.kiln-pm-send {
+.kiln-pm-picker {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.kiln-pm-picker .form-control {
+	flex-grow: 1;
+	min-width: 0;
+}
+
+.btn.kiln-pm-add {
+	flex-shrink: 0;
+	height: 38px;
+}
+
+.btn.kiln-pm-send {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	flex-shrink: 0;
 	width: 38px;
 	height: 38px;
 	padding: 0;
+}
+
+.btn.kiln-pm-send i {
+	margin: 0;
+	line-height: 1;
 }
 
 .kiln-pm-attachment {
@@ -1017,6 +1100,7 @@ a.kiln-pm-title:hover {
 	opacity: 0.8;
 }
 
+.kiln-pm-slot:empty,
 .kiln-pm-status:empty,
 .kiln-pm-counter:empty {
 	display: none;

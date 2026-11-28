@@ -138,6 +138,7 @@ const NOTE_CLASS = "kiln-pt-note";
 const NOTE_LAYER_ID = "kiln-pt-notes";
 const VIDEOS_ID = "kiln-pt-videos";
 const PAGE_ANCHOR = "page";
+const NATIVE_ACHIEVEMENTS_ID = "user-pinned-achievements-card";
 
 const SECTION_TITLE_ICONS: [string, ProfileSectionKey][] = [
 	["fa-user-circle", "info"],
@@ -218,6 +219,12 @@ function sectionKeyOf(el: Element): ProfileSectionKey | null {
 	if (el.id === "user-streak-card") return "streak";
 	if (el.id === VIDEOS_ID) return "videos";
 	if (el.querySelector("#user-menu-tabs-card")) return "tabs";
+	if (el.id === NATIVE_ACHIEVEMENTS_ID) return null;
+	if (
+		el.matches("h6.section-title") &&
+		el.nextElementSibling?.id === NATIVE_ACHIEVEMENTS_ID
+	)
+		return "achievements";
 	const title = el.matches("h6.section-title")
 		? el
 		: el.querySelector(":scope > h6.section-title");

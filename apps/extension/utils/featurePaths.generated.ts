@@ -90,6 +90,7 @@ export const PATH_FEATURES = {
 		"placeAIDisclosures",
 		"placeConsumablesTab",
 		"placeManagement",
+		"placeRecommendations",
 		"placeRevenue",
 		"playtimeTracking",
 		"randomPlace",
@@ -112,7 +113,8 @@ export const PATH_FEATURES = {
 		"forumMarkdownButtons",
 		"forumMentions",
 		"forumPostPreview",
-		"myPosts"
+		"myPosts",
+		"pronouns"
 	],
 	"https://polytoria.com/forum/*": [
 		"advancedForumSearch",
@@ -127,7 +129,8 @@ export const PATH_FEATURES = {
 		"forumMarkdownButtons",
 		"forumMentions",
 		"forumPostPreview",
-		"myPosts"
+		"myPosts",
+		"pronouns"
 	],
 	"https://polytoria.com/forum?*": [
 		"advancedForumSearch",
@@ -142,7 +145,8 @@ export const PATH_FEATURES = {
 		"forumMarkdownButtons",
 		"forumMentions",
 		"forumPostPreview",
-		"myPosts"
+		"myPosts",
+		"pronouns"
 	],
 	"https://polytoria.com/guilds": [
 		"condensedJoinedGuildsList",
@@ -237,6 +241,7 @@ export const PATH_FEATURES = {
 		"placeAIDisclosures",
 		"placeConsumablesTab",
 		"placeManagement",
+		"placeRecommendations",
 		"placeRevenue",
 		"playtimeTracking",
 		"randomPlace",
@@ -262,6 +267,7 @@ export const PATH_FEATURES = {
 		"placeAIDisclosures",
 		"placeConsumablesTab",
 		"placeManagement",
+		"placeRecommendations",
 		"placeRevenue",
 		"playtimeTracking",
 		"randomPlace",
@@ -287,6 +293,7 @@ export const PATH_FEATURES = {
 		"placeAIDisclosures",
 		"placeConsumablesTab",
 		"placeManagement",
+		"placeRecommendations",
 		"placeRevenue",
 		"playtimeTracking",
 		"randomPlace",
@@ -367,6 +374,7 @@ export const PATH_FEATURES = {
 		"quickCancelOutboundTrades",
 		"quickCounterTrades",
 		"tradeManager",
+		"tradeTemplates",
 		"tradeViewedIndicators"
 	],
 	"https://polytoria.com/trade/*": [
@@ -377,6 +385,7 @@ export const PATH_FEATURES = {
 		"quickCancelOutboundTrades",
 		"quickCounterTrades",
 		"tradeManager",
+		"tradeTemplates",
 		"tradeViewedIndicators"
 	],
 	"https://polytoria.com/trade?*": [
@@ -387,6 +396,7 @@ export const PATH_FEATURES = {
 		"quickCancelOutboundTrades",
 		"quickCounterTrades",
 		"tradeManager",
+		"tradeTemplates",
 		"tradeViewedIndicators"
 	],
 	"https://polytoria.com/u/*": [
@@ -399,12 +409,14 @@ export const PATH_FEATURES = {
 		"customProfileThemes",
 		"donationLinks",
 		"editingStatus",
+		"improvedOfficialProfileThemes",
 		"inventoryCollectibles",
 		"irlBrickPrice",
 		"kilnRegistrationDate",
 		"likeUser",
 		"outfitCost",
 		"pinnedAchievements",
+		"pronouns",
 		"publicAvatarOutfits",
 		"rankingPositions",
 		"tgdStats",
@@ -425,12 +437,14 @@ export const PATH_FEATURES = {
 		"customProfileThemes",
 		"donationLinks",
 		"editingStatus",
+		"improvedOfficialProfileThemes",
 		"inventoryCollectibles",
 		"irlBrickPrice",
 		"kilnRegistrationDate",
 		"likeUser",
 		"outfitCost",
 		"pinnedAchievements",
+		"pronouns",
 		"publicAvatarOutfits",
 		"rankingPositions",
 		"tgdStats",
@@ -451,12 +465,14 @@ export const PATH_FEATURES = {
 		"customProfileThemes",
 		"donationLinks",
 		"editingStatus",
+		"improvedOfficialProfileThemes",
 		"inventoryCollectibles",
 		"irlBrickPrice",
 		"kilnRegistrationDate",
 		"likeUser",
 		"outfitCost",
 		"pinnedAchievements",
+		"pronouns",
 		"publicAvatarOutfits",
 		"rankingPositions",
 		"tgdStats",
@@ -477,12 +493,14 @@ export const PATH_FEATURES = {
 		"customProfileThemes",
 		"donationLinks",
 		"editingStatus",
+		"improvedOfficialProfileThemes",
 		"inventoryCollectibles",
 		"irlBrickPrice",
 		"kilnRegistrationDate",
 		"likeUser",
 		"outfitCost",
 		"pinnedAchievements",
+		"pronouns",
 		"publicAvatarOutfits",
 		"rankingPositions",
 		"tgdStats",

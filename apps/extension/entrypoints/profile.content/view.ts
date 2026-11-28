@@ -22,6 +22,11 @@ import {
 import { fetchAllCreations, renderCreationsBrowser } from "@/utils/creations";
 import { createDonationLink } from "@/utils/donationLink";
 import { escapeHtml } from "@/utils/escapeHtml";
+import {
+	findEquippedOfficialTheme,
+	getPreviewThemeId,
+	OFFICIAL_PROFILE_THEMES,
+} from "@/utils/officialProfileThemes";
 import { openProfileThemeEditor } from "@/utils/profileThemeEditor";
 import {
 	applyProfileExtras,
@@ -38,9 +43,11 @@ import {
 	applyKilnDisclosureTitle,
 	condenseTabBar,
 	createModal,
+	getApiSession,
 	getConfig,
 	getFlag,
 	kilnDisclosureBadgeHtml,
+	openVerificationModal,
 } from "@/utils/utilities";
 
 export async function pinnedAchievements(
@@ -369,7 +376,7 @@ export async function kilnRegistrationDate(
 
 	const localTimeRow = card.querySelector('[data-kiln="local-time"]');
 	const activityBadge = card.querySelector(
-		".badge.bg-secondary, .badge.bg-warning",
+		".badge.bg-secondary:not(b *), .badge.bg-warning:not(b *)",
 	);
 	if (localTimeRow) localTimeRow.insertAdjacentElement("afterend", row);
 	else if (activityBadge)
@@ -419,7 +426,7 @@ export async function publicTimezone(userId: number, showDisclosures: boolean) {
 
 	const kilnUserRow = card.querySelector('[data-kiln="kiln-user-for"]');
 	const activityBadge = card.querySelector(
-		".badge.bg-secondary, .badge.bg-warning",
+		".badge.bg-secondary:not(b *), .badge.bg-warning:not(b *)",
 	);
 	if (kilnUserRow) kilnUserRow.insertAdjacentElement("beforebegin", row);
 	else if (activityBadge)
@@ -491,13 +498,137 @@ export async function donationLink(
 	const kilnUserRow = card.querySelector('[data-kiln="kiln-user-for"]');
 	const localTimeRow = card.querySelector('[data-kiln="local-time"]');
 	const activityBadge = card.querySelector(
-		".badge.bg-secondary, .badge.bg-warning",
+		".badge.bg-secondary:not(b *), .badge.bg-warning:not(b *)",
 	);
 	if (kilnUserRow) kilnUserRow.insertAdjacentElement("afterend", row);
 	else if (localTimeRow) localTimeRow.insertAdjacentElement("afterend", row);
 	else if (activityBadge)
 		activityBadge.insertAdjacentElement("beforebegin", row);
 	else card.children[0].appendChild(row);
+}
+
+function addHeaderPronouns(pronouns: string): boolean {
+	const heading = document.querySelector<HTMLElement>("h4.text-themeglow");
+	const column = heading?.parentElement;
+	if (!heading || !column) return false;
+
+	column.querySelector('[data-kiln="header-pronouns"]')?.remove();
+
+	const el = document.createElement("div");
+	el.dataset.kiln = "header-pronouns";
+	el.className = "text-muted user-select-none text-truncate";
+	el.style.cssText =
+		"position:absolute;right:0;bottom:calc(100% + .1em);font-size:.7em;line-height:1;pointer-events:none";
+	el.textContent = pronouns;
+
+	if (getComputedStyle(column).position === "static")
+		column.style.position = "relative";
+	column.appendChild(el);
+
+	const align = () => {
+		const name = heading.querySelector<HTMLElement>('[class^="userlink-"]');
+		if (!name) return;
+		const offset =
+			name.getBoundingClientRect().left - column.getBoundingClientRect().left;
+		el.style.left = `${offset}px`;
+	};
+	align();
+	new ResizeObserver(align).observe(heading);
+	return true;
+}
+
+export async function pronouns(
+	selfUserId: number | null,
+	userId: number,
+	showDisclosures: boolean,
+) {
+	const card = document.getElementById("user-stats-card");
+	if (!card) return;
+
+	const result = await sendMessage("getUserPronouns", userId);
+	let pronouns = result.ok ? result.data.data.pronouns : null;
+
+	const isOwnProfile = selfUserId !== null && selfUserId === userId;
+	if (!pronouns && !isOwnProfile) return;
+
+	const headerFits = pronouns ? addHeaderPronouns(pronouns) : false;
+	if (headerFits && !isOwnProfile) return;
+
+	const row = document.createElement("div");
+	row.classList.add("mb-1");
+	row.dataset.kiln = "pronouns";
+	row.innerHTML = `
+    <b>
+        <i class="fad fa-comment-dots text-center d-inline-block" style="width:1.3em"></i>
+        Pronouns${kilnDisclosureBadgeHtml(showDisclosures)}
+    </b>
+    <span class="float-end"></span>
+    `;
+
+	const valueEl = row.querySelector<HTMLElement>(".float-end")!;
+	const link = document.createElement("a");
+	link.href = "#";
+
+	const render = () => {
+		if (pronouns) {
+			link.textContent = pronouns;
+			link.title = isOwnProfile ? "Click to change your pronouns" : "";
+		} else {
+			link.textContent = "[set pronouns]";
+			link.title = "";
+		}
+	};
+
+	if (isOwnProfile) {
+		valueEl.appendChild(link);
+		render();
+
+		link.addEventListener("click", async (e) => {
+			e.preventDefault();
+
+			const session = await getApiSession(userId);
+			if (session?.state !== "verified") {
+				openVerificationModal();
+				return;
+			}
+
+			const prompt = await sendMessage("showPronounsPrompt", {
+				currentPronouns: pronouns,
+			});
+			if (!prompt.ok || prompt.data === null) return;
+
+			const saved =
+				prompt.data === ""
+					? await sendMessage("clearUserPronouns", userId)
+					: await sendMessage("setUserPronouns", {
+							userId,
+							pronouns: prompt.data,
+						});
+			if (!saved.ok) return;
+
+			pronouns = prompt.data === "" ? null : prompt.data;
+			render();
+			document.querySelector('[data-kiln="header-pronouns"]')?.remove();
+			if (pronouns) addHeaderPronouns(pronouns);
+		});
+	} else {
+		valueEl.textContent = pronouns;
+	}
+
+	const kilnUserRow = card.querySelector('[data-kiln="kiln-user-for"]');
+	const localTimeRow = card.querySelector('[data-kiln="local-time"]');
+	const donationRow = card.querySelector('[data-kiln="donation"]');
+	const activityBadge = card.querySelector(
+		".badge.bg-secondary:not(b *), .badge.bg-warning:not(b *)",
+	);
+	if (donationRow) donationRow.insertAdjacentElement("afterend", row);
+	else if (localTimeRow) localTimeRow.insertAdjacentElement("afterend", row);
+	else if (kilnUserRow) kilnUserRow.insertAdjacentElement("afterend", row);
+	else if (activityBadge)
+		activityBadge.insertAdjacentElement("beforebegin", row);
+	else card.children[0].appendChild(row);
+
+	sendMessage("registerBootstrapElements");
 }
 
 export async function outfitCost(
@@ -983,6 +1114,7 @@ function disableNavbarBlur(navbar: HTMLElement) {
 
 async function enableKilnTheme(): Promise<boolean> {
 	const alreadyActive = !!document.getElementById("kiln-custom-theme");
+	if (getPreviewThemeId() !== null) return alreadyActive;
 
 	const values = await preferences.getPreferences();
 	if (!values.enabled.includes("themeCreator")) return alreadyActive;
@@ -2061,6 +2193,7 @@ export async function customProfileThemes(
 
 		const openEditor = () => {
 			profileThemeEditorOpen = true;
+			removeOfficialProfileTheme();
 			releaseProfileThemeHold();
 			suppressNativeProfileTheme(true);
 			window.history.replaceState(
@@ -2104,6 +2237,78 @@ export async function customProfileThemes(
 		if (getFlag(config?.flags, "features.customProfileThemes.useThisTheme"))
 			addUseThisThemeItem(targetUserId, theme);
 	}
+}
+
+function removeOfficialProfileTheme() {
+	document.getElementById("kiln-official-profile-theme")?.remove();
+}
+
+export async function improvedOfficialProfileThemes(targetUserId: number) {
+	if (profileThemeEditorOpen) return;
+	const previewId = getPreviewThemeId();
+	let official: { id: number; css: string } | null;
+	if (previewId !== null) {
+		const css = OFFICIAL_PROFILE_THEMES[previewId];
+		official = css ? { id: previewId, css } : null;
+	} else {
+		official = findEquippedOfficialTheme();
+	}
+	if (!official) return;
+
+	if (previewId === null) {
+		const values = await preferences.getPreferences();
+		if (
+			values.enabled.includes("themeCreator") &&
+			(values.config.themeCreator.activeThemeId || "default") !== "default"
+		) {
+			return;
+		}
+
+		if (values.enabled.includes("customProfileThemes")) {
+			const kilnTheme = await fetchProfileTheme(targetUserId);
+			if (kilnTheme) return;
+		}
+	}
+
+	if (profileThemeEditorOpen) return;
+
+	const nativeStyle = getProfileThemeStyle();
+	if (nativeStyle) nativeStyle.disabled = true;
+	nativeThemeSuppressed = true;
+
+	let style = document.getElementById(
+		"kiln-official-profile-theme",
+	) as HTMLStyleElement | null;
+	if (!style) {
+		style = document.createElement("style");
+		style.id = "kiln-official-profile-theme";
+		document.head.appendChild(style);
+	}
+	style.textContent = official.css;
+	if (previewId !== null) collapsePreviewSpacer();
+}
+
+function collapsePreviewSpacer() {
+	const run = () => {
+		const banner = document
+			.querySelector('form[action="/my/settings/theme/update"]')
+			?.closest("div.d-flex");
+		if (!banner) return;
+		let el = banner.previousElementSibling;
+		while (el) {
+			if (
+				el.tagName === "DIV" &&
+				el.classList.contains("text-center") &&
+				el.classList.contains("mt-4") &&
+				(el as HTMLElement).offsetHeight === 0
+			) {
+				(el as HTMLElement).style.setProperty("display", "none", "important");
+			}
+			el = el.previousElementSibling;
+		}
+	};
+	run();
+	window.addEventListener("load", () => setTimeout(run, 1500), { once: true });
 }
 
 function addUseThisThemeItem(userId: number, theme: PublicProfileTheme) {
@@ -2247,4 +2452,32 @@ function addReportThemeItem(userId: number) {
 	const nativeReport = dropdown.querySelector('a[href^="/report/user/"]');
 	if (nativeReport) nativeReport.insertAdjacentElement("afterend", item);
 	else dropdown.appendChild(item);
+}
+
+export async function userListPronouns() {
+	const entries = Array.from(
+		document.querySelectorAll<HTMLElement>(".user-entry[data-user-id]"),
+	);
+	const ids = entries
+		.map((entry) => Number(entry.dataset.userId))
+		.filter((id) => Number.isInteger(id));
+	if (ids.length === 0) return;
+
+	const result = await sendMessage("getUsersPronouns", ids.slice(0, 50));
+	if (!result.ok) throw new Error(result.message);
+
+	for (const entry of entries) {
+		const pronouns = result.data[entry.dataset.userId ?? ""];
+		if (!pronouns) continue;
+		const link = entry.querySelector<HTMLElement>("a.text-reset");
+		if (!link || entry.querySelector('[data-kiln="list-pronouns"]')) continue;
+
+		const el = document.createElement("span");
+		el.dataset.kiln = "list-pronouns";
+		el.className = "badge bg-secondary ms-1";
+		el.style.fontSize = "0.65rem";
+		el.style.verticalAlign = "middle";
+		el.textContent = pronouns;
+		link.after(el);
+	}
 }

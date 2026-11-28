@@ -16,7 +16,13 @@
 
 import preferences from "../public/preferences.json";
 
-const ids = [...new Set(preferences.preferences.map((p) => p.id))];
+const ids = [
+	...new Set(
+		preferences.preferences
+			.filter((p) => !p.tags.includes("misc"))
+			.map((p) => p.id),
+	),
+];
 
 const content = `// Auto-generated from public/preferences.json (do not edit manually!)
 // Regenerated on every \`bun install\`, \`dev\`, and \`build\`.

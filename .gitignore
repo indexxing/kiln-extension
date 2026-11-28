@@ -33,3 +33,8 @@ apps/api/sqlite.db*
 
 test-results
 playwright-report
+
+# world recommender: private scraped data and Python outputs
+apps/api/data/recommendations/
+apps/api/scripts/recommendations/__pycache__/
+apps/api/scripts/recommendations/challenge_candidates.json

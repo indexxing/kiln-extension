@@ -16,6 +16,7 @@
 
 import { Extension, PolyTrack, Polytoria } from "@kiln/schemas";
 import z from "zod";
+import { endpoints } from "@/utils/endpoints";
 import { onMessage } from "@/utils/messaging";
 import { getFlag, pullKVCache } from "@/utils/utilities";
 import {
@@ -366,7 +367,7 @@ onMessage("getProfileVersions", ({ data: userId }) =>
 			String(userId),
 			() =>
 				safeFetch(
-					`https://polytrack.top/users/${userId}?_data=routes%2Fusers.%24id`,
+					`${endpoints.polytrack}users/${userId}?_data=routes%2Fusers.%24id`,
 					PolyTrack.UserApiSchema,
 				),
 			60 * 1000,
@@ -624,7 +625,7 @@ onMessage("getUserCharts", ({ data: userId }) =>
 			String(userId),
 			() =>
 				safeFetch(
-					`https://polytrack.top/api/charts/user/${userId}/range?metric=allranks&start=${new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString()}&stop=${new Date().toISOString()}&window=raw`,
+					`${endpoints.polytrack}api/charts/user/${userId}/range?metric=allranks&start=${new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString()}&stop=${new Date().toISOString()}&window=raw`,
 					PolyTrack.UserChartsApiSchema,
 				),
 			60 * 1000,

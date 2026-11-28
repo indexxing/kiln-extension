@@ -93,6 +93,15 @@ export default defineContentScript({
 						view.placeAIDisclosures(user.userId, showDisclosures),
 					);
 				}
+				if (values.enabled.includes("placeRecommendations")) {
+					runFeature("placeRecommendations", () =>
+						view.placeRecommendations(
+							user.userId,
+							values.config.placeRecommendations,
+							showDisclosures,
+						),
+					);
+				}
 				if (values.enabled.includes("playtimeTracking")) {
 					runFeature("playtimeTracking", () =>
 						view.playtimeTracking(user.userId, showDisclosures),

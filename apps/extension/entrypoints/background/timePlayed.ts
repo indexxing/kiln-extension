@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { PolyTrack } from "@kiln/schemas";
+import { endpoints } from "@/utils/endpoints";
 import { onMessage } from "@/utils/messaging";
 import { pullKVCache } from "@/utils/utilities";
 import { handle, safeFetch } from "./shared";
@@ -30,7 +31,7 @@ onMessage(
 				`${userId}-${gameId}-${page}-${pageSize}`,
 				() =>
 					safeFetch(
-						`https://polytrack.top/api/users/${userId}/game-activity-kiln?page=${page}&pageSize=${pageSize}&gameId=${gameId}`,
+						`${endpoints.polytrack}api/users/${userId}/game-activity-kiln?page=${page}&pageSize=${pageSize}&gameId=${gameId}`,
 						PolyTrack.GameActivityApiSchema,
 					),
 				60 * 1000,

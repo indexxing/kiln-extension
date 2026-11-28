@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { PolyTrack } from "@kiln/schemas";
+import { endpoints } from "@/utils/endpoints";
 import { onMessage } from "@/utils/messaging";
 import { handle, safeFetch } from "./shared";
 
@@ -30,7 +31,7 @@ onMessage("getFeedSearch", ({ data: filters }) =>
 		if (filters.postedBefore) query.set("postedBefore", filters.postedBefore);
 
 		return safeFetch(
-			`https://polytrack.top/api/feed?${query.toString()}`,
+			`${endpoints.polytrack}api/feed?${query.toString()}`,
 			PolyTrack.FeedSearchApiSchema,
 		);
 	}),

@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { PolyTrack } from "@kiln/schemas";
+import { endpoints } from "@/utils/endpoints";
 import { onMessage } from "@/utils/messaging";
 import { handle, safeFetch } from "./shared";
 
@@ -27,7 +28,7 @@ onMessage("getPolyTrackSearch", ({ data }) =>
 		});
 
 		return safeFetch(
-			`https://polytrack.top/api/search?${query.toString()}`,
+			`${endpoints.polytrack}api/search?${query.toString()}`,
 			PolyTrack.SearchApiSchema,
 		);
 	}),

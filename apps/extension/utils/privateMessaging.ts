@@ -40,6 +40,7 @@ type Thread = {
 	thumbnail: string | null;
 	blocked: boolean;
 	unavailableReason: string | null;
+	request: Extension.DirectMessagesApi["data"]["request"];
 	messages: Message[];
 	hasMore: boolean;
 	loading: boolean;
@@ -215,6 +216,8 @@ class MessagingWidget {
 	private unread = 0;
 	private canMessage = true;
 	private conversations: Conversation[] = [];
+	private requests: Conversation[] = [];
+	private requestCount = 0;
 	private conversationsLoaded = false;
 	private thread: Thread | null = null;
 	private reporting: Message | null = null;
@@ -352,27 +355,38 @@ class MessagingWidget {
 		if (!result.ok) return false;
 		this.unread = result.data.data.unread;
 		this.canMessage = result.data.data.canMessage;
+		this.requestCount = result.data.data.requests;
 		return true;
 	}
 
 	private async loadConversations(): Promise<void> {
-		const result = await sendMessage("getDirectConversations", this.userId);
+		const [result, requests] = await Promise.all([
+			sendMessage("getDirectConversations", this.userId),
+			sendMessage("getDirectRequests", this.userId),
+		]);
 		if (!result.ok) return;
 		this.conversations = result.data.data;
 		this.conversationsLoaded = true;
 		this.unread = this.conversations.reduce((sum, c) => sum + c.unread, 0);
-		for (const c of this.conversations)
+		if (requests.ok) {
+			this.requests = requests.data.data;
+			this.requestCount = this.requests.length;
+		}
+		for (const c of [...this.conversations, ...this.requests])
 			this.knownNames.set(c.userId, c.username);
 	}
 
 	private async openThread(partnerId: number, focus: boolean): Promise<void> {
-		const known = this.conversations.find((c) => c.userId === partnerId);
+		const known = [...this.conversations, ...this.requests].find(
+			(c) => c.userId === partnerId,
+		);
 		this.thread = {
 			userId: partnerId,
 			username: known?.username ?? this.knownNames.get(partnerId) ?? "Messages",
 			thumbnail: known?.thumbnail ?? null,
 			blocked: known?.blocked ?? false,
 			unavailableReason: null,
+			request: null,
 			messages: [],
 			hasMore: false,
 			loading: true,
@@ -470,7 +484,9 @@ class MessagingWidget {
 		thread.messages = [...known.values()].sort((a, b) => a.id - b.id);
 		const chromeChanged =
 			thread.blocked !== result.data.data.blocked ||
+			thread.request !== result.data.data.request ||
 			thread.unavailableReason !== result.data.data.unavailableReason;
+		thread.request = result.data.data.request;
 		thread.blocked = result.data.data.blocked;
 		thread.unavailableReason = result.data.data.unavailableReason;
 		if (changed) {
@@ -543,15 +559,22 @@ class MessagingWidget {
 	}
 
 	private async deliver(item: Outgoing): Promise<void> {
-		const result = await sendMessage("sendDirectMessage", {
-			userId: this.userId,
-			recipientId: item.partnerId,
-			body: item.body,
-			imageAssetId: item.image?.assetId,
-		}).catch((err: unknown) => ({
-			ok: false as const,
-			message: err instanceof Error ? err.message : "Couldn't send message",
-		}));
+		const attempt = () =>
+			sendMessage("sendDirectMessage", {
+				userId: this.userId,
+				recipientId: item.partnerId,
+				body: item.body,
+				imageAssetId: item.image?.assetId,
+			}).catch((err: unknown) => ({
+				ok: false as const,
+				message: err instanceof Error ? err.message : "Couldn't send message",
+			}));
+
+		let result = await attempt();
+		if (!result.ok && result.message === MESSAGING_NOT_ENABLED) {
+			if (await syncMessagingOptIn(this.userId, true, true))
+				result = await attempt();
+		}
 
 		this.sendVersion++;
 		if (result.ok) {
@@ -669,14 +692,16 @@ class MessagingWidget {
 				type: "button",
 				"aria-label": "Open Kiln messages",
 			},
-			icon("fa-comments"),
+			icon("fa-comments me-1"),
 			h("span", {}, "Messages"),
 			failed && icon("fa-circle-exclamation"),
-			this.unread > 0 &&
+			this.unread + this.requestCount > 0 &&
 				h(
 					"span",
 					{ class: "kiln-pm-count" },
-					this.unread > 99 ? "99+" : String(this.unread),
+					this.unread + this.requestCount > 99
+						? "99+"
+						: String(this.unread + this.requestCount),
 				),
 		);
 		launcher.addEventListener("click", () => {
@@ -802,8 +827,26 @@ class MessagingWidget {
 		);
 		this.animatePanel = false;
 
-		if (this.view === "list") this.renderList(body);
-		else if (this.view === "thread") this.renderThread(body, panel);
+		if (this.view === "list") {
+			this.renderList(body);
+			panel.append(
+				h(
+					"div",
+					{ class: "kiln-pm-footer" },
+					"Messaging is a Kiln feature",
+					" · ",
+					h(
+						"a",
+						{
+							href: "https://kiln.indexx.dev/privacy",
+							target: "_blank",
+							rel: "noopener noreferrer",
+						},
+						"Privacy Policy",
+					),
+				),
+			);
+		} else if (this.view === "thread") this.renderThread(body, panel);
 		else this.renderReport(body);
 
 		this.host.replaceChildren(panel);
@@ -870,7 +913,7 @@ class MessagingWidget {
 			items.append(spinner("Loading conversations…"));
 			return;
 		}
-		if (this.conversations.length === 0) {
+		if (this.conversations.length === 0 && this.requests.length === 0) {
 			items.append(
 				h(
 					"div",
@@ -881,38 +924,106 @@ class MessagingWidget {
 			return;
 		}
 
-		for (const convo of this.conversations) {
-			const text = convo.lastMessage.body || IMAGE_PREVIEW;
-			const preview =
-				convo.lastMessage.senderId === this.userId ? `You: ${text}` : text;
-			const item = h(
-				"button",
-				{
-					class: `kiln-pm-convo${convo.unread > 0 ? " kiln-pm-convo--unread" : ""}`,
-					type: "button",
-				},
-				avatar(convo.thumbnail),
+		if (this.requests.length > 0) {
+			items.append(
 				h(
 					"div",
-					{ class: "kiln-pm-convo-text" },
+					{ class: "kiln-pm-section" },
+					`Message requests (${this.requests.length})`,
+				),
+			);
+			for (const convo of this.requests)
+				items.append(this.renderConvoItem(convo, true));
+			if (this.conversations.length > 0)
+				items.append(h("div", { class: "kiln-pm-section" }, "Conversations"));
+		}
+
+		for (const convo of this.conversations)
+			items.append(this.renderConvoItem(convo, false));
+	}
+
+	private renderConvoItem(
+		convo: Conversation,
+		isRequest: boolean,
+	): HTMLElement {
+		const text = convo.lastMessage.body || IMAGE_PREVIEW;
+		const preview =
+			convo.lastMessage.senderId === this.userId ? `You: ${text}` : text;
+		const unread = !isRequest && convo.unread > 0;
+		const item = h(
+			"button",
+			{
+				class: `kiln-pm-convo${unread ? " kiln-pm-convo--unread" : ""}`,
+				type: "button",
+			},
+			avatar(convo.thumbnail),
+			h(
+				"div",
+				{ class: "kiln-pm-convo-text" },
+				h(
+					"div",
+					{ class: "kiln-pm-convo-top" },
+					h("div", { class: "kiln-pm-convo-name" }, convo.username),
 					h(
 						"div",
-						{ class: "kiln-pm-convo-top" },
-						h("div", { class: "kiln-pm-convo-name" }, convo.username),
-						h(
-							"div",
-							{ class: "kiln-pm-convo-time" },
-							formatListTime(convo.lastMessage.createdAt),
-						),
+						{ class: "kiln-pm-convo-time" },
+						formatListTime(convo.lastMessage.createdAt),
 					),
-					h("div", { class: "kiln-pm-convo-preview" }, preview),
 				),
-				convo.unread > 0 &&
-					h("span", { class: "kiln-pm-count" }, String(convo.unread)),
-			);
-			item.addEventListener("click", () => this.openThread(convo.userId, true));
-			items.append(item);
-		}
+				h("div", { class: "kiln-pm-convo-preview" }, preview),
+			),
+			unread && h("span", { class: "kiln-pm-count" }, String(convo.unread)),
+		);
+		item.addEventListener("click", () => this.openThread(convo.userId, true));
+		return item;
+	}
+
+	private renderRequestBar(thread: Thread): HTMLElement {
+		const accept = h(
+			"button",
+			{ class: "btn btn-sm btn-primary", type: "button" },
+			"Accept",
+		);
+		const decline = h(
+			"button",
+			{ class: "btn btn-sm btn-secondary", type: "button" },
+			"Decline",
+		);
+		const respond = async (acceptRequest: boolean) => {
+			accept.disabled = true;
+			decline.disabled = true;
+			const result = await sendMessage("respondDirectRequest", {
+				userId: this.userId,
+				partnerId: thread.userId,
+				accept: acceptRequest,
+			});
+			if (this.thread !== thread) return;
+			if (!result.ok) {
+				accept.disabled = false;
+				decline.disabled = false;
+				this.flash(result.message);
+				return;
+			}
+			if (acceptRequest) {
+				thread.request = null;
+				this.renderPanel();
+				void this.loadConversations();
+				return;
+			}
+			this.back();
+		};
+		accept.addEventListener("click", () => respond(true));
+		decline.addEventListener("click", () => respond(false));
+		return h(
+			"div",
+			{ class: "kiln-pm-composer kiln-pm-request" },
+			h(
+				"div",
+				{ class: "kiln-pm-status" },
+				`${thread.username} wants to message you. They can't send more until you accept.`,
+			),
+			h("div", { class: "kiln-pm-request-actions" }, decline, accept),
+		);
 	}
 
 	private renderThread(body: HTMLElement, panel: HTMLElement): void {
@@ -927,6 +1038,11 @@ class MessagingWidget {
 		const list = h("div", { class: "kiln-pm-thread" });
 		this.fillMessages(list);
 		body.append(list);
+
+		if (thread.request === "incoming") {
+			panel.append(this.renderRequestBar(thread));
+			return;
+		}
 
 		const blockedNotice = thread.blocked
 			? "You've blocked this user. Unblock them to send messages."
@@ -946,8 +1062,8 @@ class MessagingWidget {
 
 	private renderComposer(): HTMLElement {
 		const composer = h("div", { class: "kiln-pm-composer" });
-		const attachmentSlot = h("div", {});
-		const pickerSlot = h("div", {});
+		const attachmentSlot = h("div", { class: "kiln-pm-slot" });
+		const pickerSlot = h("div", { class: "kiln-pm-slot" });
 
 		const input = h("textarea", {
 			class: "form-control",
@@ -1016,7 +1132,7 @@ class MessagingWidget {
 			});
 			const addBtn = h(
 				"button",
-				{ class: "btn btn-sm btn-primary", type: "button" },
+				{ class: "btn btn-sm btn-primary kiln-pm-add", type: "button" },
 				"Add",
 			);
 			const status = h("div", { class: "kiln-pm-status", role: "status" });
@@ -1059,7 +1175,7 @@ class MessagingWidget {
 				}
 			});
 			pickerSlot.append(
-				h("div", { class: "d-flex gap-2" }, idInput, addBtn),
+				h("div", { class: "kiln-pm-picker" }, idInput, addBtn),
 				status,
 			);
 			queueMicrotask(() => idInput.focus());
@@ -1166,9 +1282,21 @@ class MessagingWidget {
 		}
 
 		const rows = this.rows(thread);
+		if (rows.length > 0 && !thread.hasMore)
+			nodes.push(
+				h(
+					"div",
+					{ class: "kiln-pm-start" },
+					`This is the start of your conversation with ${thread.username}.`,
+				),
+			);
 		if (rows.length === 0)
 			nodes.push(
-				h("div", { class: "kiln-pm-empty" }, `Say hi to ${thread.username}.`),
+				h(
+					"div",
+					{ class: "kiln-pm-empty" },
+					`Say hi to ${thread.username}. Your first message is sent as a request.`,
+				),
 			);
 
 		const grouped = (a: Row | undefined, b: Row | undefined): boolean => {
@@ -1256,8 +1384,13 @@ class MessagingWidget {
 					{ class: "kiln-pm-meta-alert" },
 					row.error ?? "Couldn't send message",
 				),
-				retry,
-				discard,
+				h(
+					"div",
+					{ class: "kiln-pm-meta-actions" },
+					retry,
+					h("span", { class: "kiln-pm-meta-sep" }, "|"),
+					discard,
+				),
 			);
 		} else if (showMeta) {
 			meta.append(
@@ -1323,7 +1456,7 @@ class MessagingWidget {
 			class: "form-control form-control-sm",
 			rows: "3",
 			maxlength: "500",
-			placeholder: "Anything else the moderators should know? (optional)",
+			placeholder: "Any additional context needed? (optional)",
 			"aria-label": "Details",
 		});
 		const status = h("div", { class: "kiln-pm-status", role: "status" });
@@ -1397,6 +1530,8 @@ class MessagingWidget {
 		);
 	}
 }
+
+const MESSAGING_NOT_ENABLED = "Private messaging isn't turned on for you";
 
 export async function initPrivateMessaging(
 	userId: number,

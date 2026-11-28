@@ -15,12 +15,14 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { PolyTrack } from "@kiln/schemas";
+import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
 import { sendMessage } from "@/utils/messaging";
 import config from "@/utils/static/fallbackConfig.json";
 import {
 	_bookmarkedReplies,
 	_bookmarkedThreads,
+	_dismissedSideProjectPromos,
 	_forumImages,
 	type BookmarkedReply,
 	type BookmarkedThread,
@@ -120,22 +122,87 @@ export async function forumUserLabels(
 			const info = result.data[String(userId)];
 			if (!info) continue;
 
+			let html = "";
+
 			if (!info.active) {
-				nameLink.insertAdjacentHTML(
-					"afterend",
-					`<span class="badge bg-secondary ms-1" style="font-size:0.65rem;vertical-align:middle;" data-bs-toggle="tooltip" data-bs-title="Hasn't been seen online in the last ${inactiveDays} days">Inactive</span>${kilnDisclosureBadgeHtml(showDisclosures)}`,
-				);
+				html += `<span class="badge bg-secondary me-1" style="font-size:0.65rem;vertical-align:middle;" data-bs-toggle="tooltip" data-bs-title="Hasn't been seen online in the last ${inactiveDays} days">Inactive</span>${kilnDisclosureBadgeHtml(showDisclosures)}`;
 			}
 
 			if (info.registeredAt && info.registeredAt.slice(0, 10) < OG_CUTOFF) {
-				nameLink.insertAdjacentHTML(
-					"afterend",
-					`<span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;vertical-align:middle;" data-bs-toggle="tooltip" data-bs-title="Joined during ${ogYear} or earlier">OG</span>${kilnDisclosureBadgeHtml(showDisclosures)}`,
-				);
+				html += `<span class="badge bg-warning text-dark me-1" style="font-size:0.65rem;vertical-align:middle;" data-bs-toggle="tooltip" data-bs-title="Joined during ${ogYear} or earlier">OG</span>${kilnDisclosureBadgeHtml(showDisclosures)}`;
 			}
+
+			if (!html) continue;
+
+			const container = nameLink.closest(".forum-user-container");
+			if (!container) continue;
+
+			const labels = document.createElement("div");
+			labels.className = "mt-1 text-center";
+			labels.innerHTML = html;
+			container.appendChild(labels);
 		}
 
 		sendMessage("registerBootstrapElements");
+	}
+}
+
+export async function forumUserPronouns() {
+	const containers = Array.from(
+		document.querySelectorAll<HTMLElement>(".forum-user-container"),
+	).filter(
+		(container) => !container.querySelector('[data-kiln="forum-pronouns"]'),
+	);
+	if (containers.length === 0) return;
+
+	const users = containers.flatMap((container) => {
+		const userId = Number(
+			container
+				.querySelector('[href^="/users/"]')
+				?.getAttribute("href")
+				?.split("/")
+				.pop(),
+		);
+		return Number.isInteger(userId) && userId > 0
+			? [{ container, userId }]
+			: [];
+	});
+	if (users.length === 0) return;
+
+	const ids = Array.from(new Set(users.map((user) => user.userId))).slice(
+		0,
+		50,
+	);
+	const result = await sendMessage("getUsersPronouns", ids);
+	if (!result.ok) throw new Error(result.message);
+
+	for (const { container, userId } of users) {
+		const pronouns = result.data[String(userId)];
+		if (!pronouns) continue;
+
+		const nameBlock = container.querySelector(
+			".d-none.d-lg-block.text-truncate",
+		);
+		if (nameBlock) {
+			const el = document.createElement("div");
+			el.dataset.kiln = "forum-pronouns";
+			el.className = "d-none d-lg-block text-muted mb-1";
+			el.style.fontSize = "0.75em";
+			el.style.lineHeight = "1.2";
+			el.textContent = pronouns;
+			nameBlock.insertAdjacentElement("afterend", el);
+		}
+
+		const mobileAvatar = container.querySelector(
+			"img.d-block.d-lg-none.rounded-circle",
+		);
+		if (mobileAvatar) {
+			const el = document.createElement("div");
+			el.dataset.kiln = "forum-pronouns";
+			el.className = "small text-muted d-block d-lg-none mt-1 text-truncate";
+			el.textContent = pronouns;
+			mobileAvatar.closest("a")?.insertAdjacentElement("afterend", el);
+		}
 	}
 }
 
@@ -548,7 +615,7 @@ export async function bookmarkedThreads(showDisclosures: boolean) {
 			const result = await sendMessage("getForumReplyRedirect", replyId);
 			if (!result.ok) return;
 
-			const url = new URL(result.data, "https://polytrack.top").href;
+			const url = new URL(result.data, endpoints.polytrack).href;
 			if (openInNewTab) window.open(url, "_blank", "noopener,noreferrer");
 			else window.location.href = url;
 		} finally {
@@ -917,4 +984,112 @@ export async function kilnUpdatesCategory(showDisclosures: boolean) {
 	) {
 		await showKilnUpdates();
 	}
+}
+
+const SIDE_PROJECT_PROMOS = {
+	cairn: {
+		name: "Cairn",
+		icon: "fa-compass",
+		description:
+			"Cairn is a team create addon made for Polytoria's 2.0 creator by Index (me! the same guy who made Kiln!)",
+		bullets: [
+			["fa-users", "Up to 64 other players"],
+			["fa-lock", "End-to-end encrypted"],
+			["fa-comments", "Chat with collaborators in the creator"],
+			["fa-bolt", "Near realtime collaboration"],
+		],
+		url: "https://cairn.indexx.dev",
+	},
+	lumen: {
+		name: "Lumen",
+		icon: "fa-lightbulb",
+		description:
+			"Lumen is a documentation site for developing on Polytoria, made by Index (me! the same guy who made Kiln!)",
+		bullets: [
+			["fa-book", "One site for 1.0 and 2.0 scripting reference"],
+			["fa-globe", "Public and internal web API docs"],
+			["fa-check", "Complete, maintained 2.0 docs with detailed examples"],
+			["fa-code", "Visual code editor for 1.0 and 2.0"],
+			["fa-arrows-rotate", "1.0 to 2.0 place file converter"],
+			[
+				"fa-puzzle-piece",
+				"2.0 creator addon to view Lumen docs in the creator",
+			],
+			[
+				"fa-store",
+				"Creator addon library to find and install 2.0 addons (Polytoria has no official one)",
+			],
+		],
+		url: "https://lumen.indexx.dev",
+	},
+} as const;
+
+export async function sideProjectPromoCard(
+	showDisclosures: boolean,
+	dismissible: boolean,
+) {
+	if (document.getElementById("kiln-side-project-promo")) return;
+	const page = Number(new URLSearchParams(window.location.search).get("page"));
+	if (page > 1) return;
+	const post = document.querySelector<HTMLElement>('.card.mcard[id^="reply-"]');
+	if (!post) return;
+
+	const authorId = post
+		.querySelector('.forum-user-container a[href^="/users/"]')
+		?.getAttribute("href")
+		?.split("/")
+		.pop();
+	if (authorId !== "2782") return;
+
+	const title =
+		document.querySelector(".forum-post-title-container h2")?.textContent ?? "";
+	const content = post.querySelector(".user-forum-content")?.textContent ?? "";
+	const haystack = `${title}\n${content}`.toLowerCase();
+
+	const mentions = (["cairn", "lumen"] as const).filter((key) =>
+		haystack.includes(key),
+	);
+	if (mentions.length === 0) return;
+	const titleMatch = mentions.find((key) => title.toLowerCase().includes(key));
+	const projectKey = titleMatch ?? mentions[0];
+	const project = SIDE_PROJECT_PROMOS[projectKey];
+
+	if (dismissible) {
+		const dismissed = await _dismissedSideProjectPromos.getValue();
+		if (dismissed.includes(projectKey)) return;
+	}
+
+	const card = document.createElement("div");
+	card.id = "kiln-side-project-promo";
+	card.className = "card mb-2";
+	card.innerHTML = `
+		<div class="card-body">
+			${dismissible ? `<button type="button" class="btn-close float-end" aria-label="Dismiss" data-kiln="dismiss-side-project-promo"></button>` : ""}
+			<h6 class="card-title"><i class="fad ${project.icon} me-1"></i> What is ${project.name}?</h6>
+			<p class="card-text small text-muted mb-2">${project.description}</p>
+			<ul class="list-unstyled small mb-3">
+				${project.bullets
+					.map(
+						([icon, text]) =>
+							`<li class="mb-1"><i class="fad ${icon} me-2 text-primary"></i>${text}</li>`,
+					)
+					.join("")}
+			</ul>
+			<a class="btn btn-sm btn-primary" href="${project.url}" target="_blank" rel="noopener noreferrer">Learn more</a>
+		</div>
+	`;
+	card
+		.querySelector('[data-kiln="dismiss-side-project-promo"]')
+		?.addEventListener("click", async () => {
+			const dismissed = await _dismissedSideProjectPromos.getValue();
+			if (!dismissed.includes(projectKey)) {
+				await _dismissedSideProjectPromos.setValue([
+					...dismissed,
+					projectKey,
+				]);
+			}
+			card.remove();
+		});
+	applyKilnDisclosureTitle(card, showDisclosures, `${project.name} promotion`);
+	post.before(card);
 }

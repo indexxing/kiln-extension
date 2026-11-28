@@ -157,6 +157,42 @@ export function applyThemeById(id: string, saved: SavedTheme[]): void {
 	else applyKilnTheme(saved.find((t) => t.id === id) ?? null);
 }
 
+export const THEME_SHARE_ORIGIN = "https://kiln.indexx.dev";
+
+export function themeShareUrl(id: string): string {
+	return `${THEME_SHARE_ORIGIN}/theme?id=${encodeURIComponent(id)}`;
+}
+
+export function parseThemeId(raw: string): string {
+	const trimmed = raw.trim();
+	try {
+		const url = new URL(trimmed);
+		const fromQuery = url.searchParams.get("id");
+		if (fromQuery) return fromQuery;
+		return url.pathname.split("/").filter(Boolean).pop() ?? "";
+	} catch {
+		return trimmed.split("/").pop() ?? "";
+	}
+}
+
+export async function importPublishedTheme(
+	fetched: Extension.GetPublishedThemeApi["data"],
+): Promise<string> {
+	const current = await _savedThemes.getValue();
+	const alreadyImported = current.find((t) => t.importedSlug === fetched.id);
+	const localId = alreadyImported?.id ?? crypto.randomUUID();
+	if (!alreadyImported) {
+		current.push({
+			id: localId,
+			...publishedThemeFields(fetched),
+			importedSlug: fetched.id,
+		});
+		await _savedThemes.setValue(current);
+	}
+	await setActiveTheme(localId);
+	return localId;
+}
+
 export async function setActiveTheme(id: string): Promise<void> {
 	const values = await preferences.getPreferences();
 	(values.config as any).themeCreator = { activeThemeId: id };
@@ -343,22 +379,7 @@ export async function showConfirmImport(
 			if (importBtn.disabled) return;
 			importBtn.disabled = true;
 			try {
-				const current = await _savedThemes.getValue();
-				const alreadyImported = current.find(
-					(t) => t.importedSlug === fetched.id,
-				);
-				const localId = alreadyImported?.id ?? crypto.randomUUID();
-
-				if (!alreadyImported) {
-					current.push({
-						id: localId,
-						...publishedThemeFields(fetched),
-						importedSlug: fetched.id,
-					});
-					await _savedThemes.setValue(current);
-				}
-
-				await setActiveTheme(localId);
+				const localId = await importPublishedTheme(fetched);
 				confirmModal.close();
 				await onImported(localId);
 			} finally {

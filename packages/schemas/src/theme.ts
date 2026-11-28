@@ -769,6 +769,14 @@ export const SELECTOR_REFERENCE: {
 				selector: ".kiln-mention-item.active",
 			},
 			{ label: "Rendered @mention link", selector: ".kiln-extension-mention" },
+			{
+				label: "Search and owner autocomplete popup",
+				selector: ".kiln-autocomplete-dropdown",
+			},
+			{
+				label: "Search and owner autocomplete row",
+				selector: ".kiln-autocomplete-item",
+			},
 		],
 	},
 	{
@@ -1324,17 +1332,21 @@ export function buildThemeCSS(
 .forum-category-container { background-color: ${cardBg} !important; }
 .forum-post-title-container { background-color: ${cardBg} !important; }
 
-.kiln-mention-dropdown {
+.kiln-mention-dropdown,
+.kiln-autocomplete-dropdown {
   background-color: ${dropdownBg} !important;
   border: 1px solid ${borderColor} !important;
 }
-.kiln-mention-item {
+.kiln-mention-item,
+.kiln-autocomplete-item {
   background-color: transparent !important;
   color: ${bodyText} !important;
   border-color: ${borderColor} !important;
 }
-.kiln-mention-item:hover { background-color: ${secondaryBg} !important; }
-.kiln-mention-item.active {
+.kiln-mention-item:hover,
+.kiln-autocomplete-item:hover { background-color: ${secondaryBg} !important; }
+.kiln-mention-item.active,
+.kiln-autocomplete-item.active {
   background-color: ${accentColor} !important;
   border-color: ${accentColor} !important;
   color: ${btnText} !important;

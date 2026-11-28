@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import errorIcon from "@/assets/error.svg";
+import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
 import type { CurrencyCode, FormattedHoarder } from "@/utils/types";
 import {
@@ -993,7 +994,7 @@ export async function ownerCheck(showDisclosures: boolean) {
 			<input type="text" class="form-control" id="p-owner-input" placeholder="Username..." autocomplete="off">
 			<button class="btn btn-primary" id="p-owner-check" disabled>Check</button>
 		</div>
-		<div class="list-group position-absolute w-100 mt-1 shadow-sm d-none" id="p-owner-suggestions" style="z-index: 1000; max-height: 220px; overflow-y: auto;"></div>
+		<div class="kiln-autocomplete-dropdown list-group position-absolute w-100 mt-1 shadow-sm d-none" id="p-owner-suggestions" style="z-index: 1000; max-height: 220px; overflow-y: auto;"></div>
 	</div>
 	<div id="p-owner-result" style="font-size: 0.85rem;"></div>
 	<hr class="my-3" style="border-color: #333;">
@@ -1065,7 +1066,7 @@ export async function ownerCheck(showDisclosures: boolean) {
 				const item = document.createElement("button");
 				item.type = "button";
 				item.className =
-					"list-group-item list-group-item-action py-1 px-2 d-flex align-items-center gap-2";
+					"kiln-autocomplete-item list-group-item list-group-item-action flex-shrink-0 py-1 px-2 d-flex align-items-center gap-2";
 
 				const img = document.createElement("img");
 				img.src = user.thumbnailUrl ?? errorIcon;
@@ -1459,7 +1460,7 @@ export async function loveIntegration(showDisclosures: boolean) {
 	section.classList = "mb-3";
 	section.innerHTML = `
 	<h6 class="section-title mt-3 mt-lg-0 mb-3 px-2">
-		Valuation${kilnDisclosureBadgeHtml(showDisclosures)} <a href="https://polytoria.trade/store/${itemID}" target="_blank">(data from polytoria.trade)</a>
+		Valuation${kilnDisclosureBadgeHtml(showDisclosures)} <a href="${endpoints.love}store/${itemID}" target="_blank">(data from polytoria.trade)</a>
 	</h6>
 	<div class="card" id="kiln_valuation_card">
 		<div class="card-body">

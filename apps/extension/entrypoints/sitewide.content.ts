@@ -28,8 +28,10 @@ import { escapeHtml } from "@/utils/escapeHtml";
 import type { FeatureId } from "@/utils/featureIds.generated";
 import { PATH_FEATURES } from "@/utils/featurePaths.generated";
 import { checkForumMentions } from "@/utils/forumMentionNotifications";
+import { getPreviewThemeId } from "@/utils/officialProfileThemes";
 import { initPrivateMessaging } from "@/utils/privateMessaging";
 import { syncMessagingOptIn } from "@/utils/privateMessagingOptIn";
+import { injectMessagingPrompt } from "@/utils/privateMessagingPrompt";
 import { syncPublicOutfits } from "@/utils/publicOutfits";
 import { syncPublicTimezone } from "@/utils/publicTimezone";
 import { runFeature } from "@/utils/runFeature";
@@ -224,6 +226,9 @@ export default defineContentScript({
 						runFeature("privateMessagingOptOut", () =>
 							syncMessagingOptIn(user.userId, false),
 						);
+						runFeature("privateMessagingPrompt", () =>
+							injectMessagingPrompt(user.userId, showDisclosures),
+						);
 					}
 
 					if (values.enabled.includes("localizedTimestamps")) {
@@ -273,6 +278,7 @@ export default defineContentScript({
 					);
 					if (
 						values.enabled.includes("themeCreator") &&
+						getPreviewThemeId() === null &&
 						(!isProfilePage || !profileBlocksTheme())
 					) {
 						runFeature("themeCreator", async () => {
@@ -507,14 +513,22 @@ function injectKilnSettingsLink() {
 	);
 }
 
-function injectDeprecatedFeaturesBanner(enabled: FeatureId[]) {
-	const count = getEnabledDeprecatedFeatures(enabled).length;
+async function injectDeprecatedFeaturesBanner(enabled: FeatureId[]) {
+	const deprecated = getEnabledDeprecatedFeatures(enabled);
+	const count = deprecated.length;
 	if (count === 0) return;
+
+	const noticeId = `deprecated-features-${[...deprecated].sort().join(",")}`;
+	if ((await dismissedNotices.getValue()).includes(noticeId)) return;
 
 	const mainContent = document.querySelector(
 		'#main-content div[style^="min-height"]',
 	);
 	if (!mainContent) return;
+
+	const names = deprecated.map(
+		(id) => preferencesData.find((p) => p.id === id)?.name ?? id,
+	);
 
 	const banner = document.createElement("div");
 	banner.classList.add(
@@ -533,9 +547,34 @@ function injectDeprecatedFeaturesBanner(enabled: FeatureId[]) {
 	banner.role = "alert";
 
 	const verb = count === 1 ? "is" : "are";
-	const pronoun = count === 1 ? "it" : "them";
-	banner.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i><span>You have <b>${count}</b> feature${count === 1 ? "" : "s"} enabled that ${verb} deprecated. It is recommended you <a href="/my/settings/kiln?tab=prefs&category=deprecated" class="alert-link text-black">disable ${pronoun}</a>.</span>`;
+	banner.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i><span>You have <b>${count}</b> Kiln feature${count === 1 ? "" : "s"} enabled that ${verb} deprecated: ${names.map((n) => `<b>${escapeHtml(n)}</b>`).join(", ")}. It is recommended you disable ${count === 1 ? "it" : "them"}.</span>`;
 
+	const disableBtn = document.createElement("button");
+	disableBtn.type = "button";
+	disableBtn.className = "btn btn-sm btn-dark ms-auto text-nowrap";
+	disableBtn.textContent = `Disable ${count === 1 ? "it" : "all"}`;
+	disableBtn.addEventListener("click", async () => {
+		disableBtn.disabled = true;
+		const values = await preferences.getValue();
+		const ids = new Set<string>(deprecated);
+		values.enabled = values.enabled.filter((id) => !ids.has(id));
+		values.disabled = [...new Set([...values.disabled, ...deprecated])];
+		await preferences.setValue(values);
+		banner.remove();
+	});
+
+	const dismissBtn = document.createElement("button");
+	dismissBtn.type = "button";
+	dismissBtn.className = "btn-close";
+	dismissBtn.setAttribute("aria-label", "Dismiss");
+	dismissBtn.addEventListener("click", async () => {
+		const current = await dismissedNotices.getValue();
+		if (!current.includes(noticeId))
+			await dismissedNotices.setValue([...current, noticeId]);
+		banner.remove();
+	});
+
+	banner.append(disableBtn, dismissBtn);
 	mainContent.prepend(banner);
 }
 
@@ -851,9 +890,13 @@ function footerInjectionInfo(enabledIds: FeatureId[]) {
 	const injectionInfo = document.createElement("small");
 	injectionInfo.classList.add("d-block", "text-muted", "mt-3");
 	injectionInfo.style.fontSize = "0.7rem";
-	injectionInfo.innerText = `Kiln has added the following feature(s) to the current page: ${activeNames.join(", ")}`;
+	injectionInfo.innerText =
+		`Hover to see the features Kiln has added to the current page (${activeNames.length})`;
+	injectionInfo.dataset.bsToggle = "tooltip";
+	injectionInfo.dataset.bsTitle = activeNames.join(", ");
 
 	footerInfoContainer.appendChild(injectionInfo);
+	sendMessage("registerBootstrapElements");
 }
 
 function userAliases(

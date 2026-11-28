@@ -89,8 +89,10 @@ const irlBrickPriceCurrencies = new Set(
 );
 
 export const defaultPreferences = {
-	enabled: (prefItems as Array<{ id: string; defaultEnabled?: boolean }>)
-		.filter((p) => p.defaultEnabled)
+	enabled: (
+		prefItems as Array<{ id: string; defaultEnabled?: boolean; tags: string[] }>
+	)
+		.filter((p) => p.defaultEnabled && !p.tags.includes("misc"))
 		.map((p) => p.id) as FeatureId[],
 	disabled: [] as FeatureId[],
 	config: {
@@ -267,6 +269,14 @@ export const _bestFriends = storage.defineItem("sync:bestFriends", {
 	version: 1,
 });
 
+export const _dismissedSideProjectPromos = storage.defineItem<string[]>(
+	"local:dismissedSideProjectPromos",
+	{
+		fallback: [],
+		version: 1,
+	},
+);
+
 export const _viewedForumThreads = storage.defineItem<number[]>(
 	"local:viewedForumThreads",
 	{
@@ -398,6 +408,24 @@ export const _screenedNotificationIds = storage.defineItem<
 
 export const _viewedTradeIds = storage.defineItem<number[]>(
 	"local:viewedTradeIds",
+	{
+		fallback: [],
+		version: 1,
+	},
+);
+
+export interface TradeTemplateItem {
+	image: string;
+	hash: string;
+}
+
+export interface TradeTemplate {
+	yours: TradeTemplateItem[];
+	theirs: TradeTemplateItem[];
+}
+
+export const _tradeTemplates = storage.defineItem<(TradeTemplate | null)[]>(
+	"local:tradeTemplates",
 	{
 		fallback: [],
 		version: 1,
@@ -666,6 +694,14 @@ export const _forumFeedbackRedirectBanner = storage.defineItem<boolean>(
 
 export const _kilnUpdatesCategory = storage.defineItem<boolean>(
 	"local:kilnUpdatesCategory",
+	{
+		fallback: true,
+		version: 1,
+	},
+);
+
+export const _sideProjectPromos = storage.defineItem<boolean>(
+	"local:sideProjectPromos",
 	{
 		fallback: true,
 		version: 1,

@@ -17,14 +17,21 @@
 		"features.customProfileThemes.useThisTheme": false,
 		"general.futureOfKilnNotice.visible": false,
 		"apis.extension.newVerificationsEnabled": true,
+		"apis.extension.probationMode": false,
 		"features.guildCreationsTab.showOnEventsGuild": true,
-		"features.customProfileThemes.halloweenEffects": true,
+		"features.customProfileThemes.halloweenEffects": false,
 		"features.customProfileThemes.thanksgivingEffects": false,
-		"features.privateMessaging.enabled": false,
-		"features.eventProgressTracker.enabled": true,
+		"features.customProfileThemes.christmasEffects": false,
+		"features.privateMessaging.enabled": true,
+		"features.eventProgressTracker.enabled": false,
+		"features.placeRecommendations.enabled": false,
 		"general.addon.released": false,
-		"features.privateMessaging.hide": true,
-		"features.addonLibrary.hide": true
+		"features.sideProjectForumCard.enabled": true,
+		"features.sideProjectForumCard.dismissible": false,
+		"features.privateMessaging.hide": false,
+		"features.addonLibrary.hide": false,
+		"features.placeAIDisclosures.hide": true,
+		"features.placeAIDisclosures.enabled": false
 	},
 	"limits": {
 		"maxPinnedWorlds": 25,
@@ -34,12 +41,14 @@
 		"maxBlockedTraders": 200,
 		"maxPublishedThemes": 15,
 		"maxPublishedAddons": 5,
+		"maxAddonThumbnailBytes": 524288,
 		"maxPinnedAchievements": 5,
 		"minReviewPlaytimeMinutes": 5,
 		"maxStarredImages": 100,
 		"maxProfileThemeSlots": 3,
 		"maxProfileThemeStickers": 30,
-		"maxProfileThemeNotes": 10
+		"maxProfileThemeNotes": 10,
+		"maxTradeTemplateSlots": 3
 	},
 	"users": {
 		"generativeAI": [

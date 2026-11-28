@@ -58,6 +58,22 @@ onMessage("publishAddon", ({ data: { userId, ...body } }) =>
 	),
 );
 
+onMessage("updateMyAddon", ({ data: { userId, id, ...body } }) =>
+	handle(() =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}addons/${encodeURIComponent(id)}/versions`,
+				Extension.PublishAddonApi,
+				{
+					method: "POST",
+					headers: { Authorization: `Bearer ${token}` },
+					body: JSON.stringify(body),
+				},
+			),
+		),
+	),
+);
+
 onMessage("reportAddon", ({ data }) =>
 	handle(() =>
 		withAuthSession(data.userId, (token, config) =>
@@ -71,6 +87,22 @@ onMessage("reportAddon", ({ data }) =>
 						category: data.category,
 						details: data.details,
 					}),
+				},
+			),
+		),
+	),
+);
+
+onMessage("editMyAddon", ({ data: { userId, id, ...body } }) =>
+	handle(() =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}addons/${encodeURIComponent(id)}`,
+				Extension.AddonOkApi,
+				{
+					method: "PATCH",
+					headers: { Authorization: `Bearer ${token}` },
+					body: JSON.stringify(body),
 				},
 			),
 		),

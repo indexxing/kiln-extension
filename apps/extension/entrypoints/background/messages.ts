@@ -64,6 +64,31 @@ onMessage("getDirectConversations", ({ data: userId }) =>
 	),
 );
 
+onMessage("getDirectRequests", ({ data: userId }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}messages/requests`,
+				Extension.DirectRequestsApi,
+				{ headers: authHeaders(token) },
+			),
+		),
+	),
+);
+
+onMessage("respondDirectRequest", ({ data: { userId, partnerId, accept } }) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}messages/requests/${partnerId}/${accept ? "accept" : "decline"}`,
+				Extension.NullDataApi,
+				{ method: "POST", headers: authHeaders(token) },
+			),
+		);
+		return null;
+	}),
+);
+
 onMessage("getDirectMessages", ({ data: { userId, partnerId, before } }) =>
 	handle(async () =>
 		withAuthSession(userId, (token, config) =>
