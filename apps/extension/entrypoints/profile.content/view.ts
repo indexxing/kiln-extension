@@ -1909,6 +1909,8 @@ let nativeThemeSuppressed = false;
 let activeProfileTheme: PublicProfileTheme | null = null;
 let profileThemeEditorOpen = false;
 let creationsPageOpen = false;
+let messagingExpanded = false;
+let officialThemeUserId: number | null = null;
 let forumPostsPageOpen = false;
 
 const NAVBAR_FROST_STYLE_ID = "kiln-profile-navbar-frost";
@@ -2061,6 +2063,7 @@ function preferencesForTarget(
 
 function holdProfileTheme(theme: PublicProfileTheme) {
 	activeProfileTheme = theme;
+	if (messagingExpanded) return;
 	applyProfileTheme(theme);
 
 	releaseProfileThemeHold();
@@ -2239,12 +2242,54 @@ export async function customProfileThemes(
 	}
 }
 
+function suspendThemesForMessaging() {
+	releaseProfileThemeHold();
+	removeOfficialProfileTheme();
+	clearProfileExtras();
+	if (activeProfileTheme) {
+		applyKilnTheme(null);
+		clearNavbarFrost();
+	}
+	const nativeStyle = getProfileThemeStyle();
+	if (nativeStyle) nativeStyle.disabled = true;
+	void enableKilnTheme();
+}
+
+function resumeThemesAfterMessaging() {
+	const nativeStyle = getProfileThemeStyle();
+	if (nativeStyle) nativeStyle.disabled = nativeThemeSuppressed;
+	if (profileThemeEditorOpen || creationsPageOpen || forumPostsPageOpen) return;
+	if (activeProfileTheme) {
+		holdProfileTheme(activeProfileTheme);
+	} else if (officialThemeUserId !== null) {
+		void improvedOfficialProfileThemes(officialThemeUserId);
+	}
+}
+
+export function suspendThemesWhileMessagingExpanded() {
+	const sync = () => {
+		const expanded = document.documentElement.hasAttribute(
+			"data-kiln-pm-expanded",
+		);
+		if (expanded === messagingExpanded) return;
+		messagingExpanded = expanded;
+		if (expanded) suspendThemesForMessaging();
+		else resumeThemesAfterMessaging();
+	};
+	new MutationObserver(sync).observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ["data-kiln-pm-expanded"],
+	});
+	sync();
+}
+
 function removeOfficialProfileTheme() {
 	document.getElementById("kiln-official-profile-theme")?.remove();
 }
 
 export async function improvedOfficialProfileThemes(targetUserId: number) {
-	if (profileThemeEditorOpen) return;
+	officialThemeUserId = targetUserId;
+	if (profileThemeEditorOpen || messagingExpanded) return;
 	const previewId = getPreviewThemeId();
 	let official: { id: number; css: string } | null;
 	if (previewId !== null) {
@@ -2257,13 +2302,6 @@ export async function improvedOfficialProfileThemes(targetUserId: number) {
 
 	if (previewId === null) {
 		const values = await preferences.getPreferences();
-		if (
-			values.enabled.includes("themeCreator") &&
-			(values.config.themeCreator.activeThemeId || "default") !== "default"
-		) {
-			return;
-		}
-
 		if (values.enabled.includes("customProfileThemes")) {
 			const kilnTheme = await fetchProfileTheme(targetUserId);
 			if (kilnTheme) return;

@@ -31,7 +31,6 @@ import { checkForumMentions } from "@/utils/forumMentionNotifications";
 import { getPreviewThemeId } from "@/utils/officialProfileThemes";
 import { initPrivateMessaging } from "@/utils/privateMessaging";
 import { syncMessagingOptIn } from "@/utils/privateMessagingOptIn";
-import { injectMessagingPrompt } from "@/utils/privateMessagingPrompt";
 import { syncPublicOutfits } from "@/utils/publicOutfits";
 import { syncPublicTimezone } from "@/utils/publicTimezone";
 import { runFeature } from "@/utils/runFeature";
@@ -225,9 +224,6 @@ export default defineContentScript({
 					} else {
 						runFeature("privateMessagingOptOut", () =>
 							syncMessagingOptIn(user.userId, false),
-						);
-						runFeature("privateMessagingPrompt", () =>
-							injectMessagingPrompt(user.userId, showDisclosures),
 						);
 					}
 
@@ -519,7 +515,9 @@ async function injectDeprecatedFeaturesBanner(enabled: FeatureId[]) {
 	if (count === 0) return;
 
 	const noticeId = `deprecated-features-${[...deprecated].sort().join(",")}`;
-	if ((await dismissedNotices.getValue()).includes(noticeId)) return;
+	const dismissedIds = await dismissedNotices.getValue();
+	if (dismissedIds.includes("all-notices-disabled")) return;
+	if (dismissedIds.includes(noticeId)) return;
 
 	const mainContent = document.querySelector(
 		'#main-content div[style^="min-height"]',

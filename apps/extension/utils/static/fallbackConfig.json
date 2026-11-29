@@ -1,5 +1,5 @@
 {
-	"latestVersion": "2.14.1",
+	"latestVersion": "2.16.0",
 	"notices": [],
 	"apiAvailability": {
 		"public": true,
@@ -23,7 +23,7 @@
 		"features.customProfileThemes.thanksgivingEffects": false,
 		"features.customProfileThemes.christmasEffects": false,
 		"features.privateMessaging.enabled": true,
-		"features.eventProgressTracker.enabled": false,
+		"features.eventProgressTracker.enabled": true,
 		"features.placeRecommendations.enabled": false,
 		"general.addon.released": false,
 		"features.sideProjectForumCard.enabled": true,

@@ -280,7 +280,7 @@ export async function eventItems(showDisclosures: boolean) {
 		Object.assign(button.style, {
 			position: "fixed",
 			bottom: "20px",
-			right: "20px",
+			left: "20px",
 			zIndex: "9999",
 		});
 		document.body.appendChild(button);

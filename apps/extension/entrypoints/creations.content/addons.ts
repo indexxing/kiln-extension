@@ -148,6 +148,8 @@ function injectLibraryStyles() {
 			justify-content: center;
 			font-size: 3rem;
 			opacity: 0.6;
+			border-radius: 0.75rem;
+			overflow: hidden;
 		}
 		.kiln-addon-tile img {
 			width: 100%;

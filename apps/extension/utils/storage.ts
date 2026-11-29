@@ -642,8 +642,11 @@ export type MessagingUiState = {
 	open: boolean;
 	partnerId: number | null;
 	partnerName: string | null;
+	groupId?: number | null;
+	groupName?: string | null;
 	draft: string;
 	draftImage?: { assetId: number; url: string } | null;
+	draftAudio?: { assetId: number; url: string } | null;
 };
 
 export const _messagingUiState = storage.defineItem<

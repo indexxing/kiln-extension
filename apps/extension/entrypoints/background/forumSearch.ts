@@ -14,10 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-import { PolyTrack } from "@kiln/schemas";
+import { PolyTrack, Polytoria } from "@kiln/schemas";
 import { endpoints } from "@/utils/endpoints";
 import { onMessage } from "@/utils/messaging";
-import { handle, resolveInjectableTabId, safeFetch } from "./shared";
+import { pullKVCache } from "@/utils/utilities";
+import { handle, resolveInjectableTabId, safeFetch, withApi } from "./shared";
 
 onMessage("getForumSearch", ({ data: filters }) =>
 	handle(async () => {
@@ -167,5 +168,22 @@ onMessage("pickTradeTemplateItems", ({ data: groups, sender }) =>
 		});
 
 		return (results[0]?.result as number[] | null) ?? null;
+	}),
+);
+
+onMessage("getForumThread", ({ data: threadId }) =>
+	handle(async () => {
+		const config = await withApi("public_api", "public");
+		return pullKVCache(
+			"forumThreads",
+			String(threadId),
+			() =>
+				safeFetch(
+					`${config.resolvedUrls.public}forums/${threadId}`,
+					Polytoria.ForumThreadApiSchema,
+				),
+			5 * 60 * 1000,
+			false,
+		);
 	}),
 );

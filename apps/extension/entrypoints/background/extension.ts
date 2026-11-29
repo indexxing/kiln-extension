@@ -949,7 +949,7 @@ onMessage("showPronounsPrompt", ({ data, sender }) =>
 				// @ts-expect-error
 				const { value, isConfirmed, isDenied } = await window.Swal.fire({
 					title: "Set Your Pronouns",
-					html: `<p class="mb-2">Shown in the Info section of your profile.</p><p class="small text-muted mb-0">Examples: he/him, she/her, they/them, any/all</p>`,
+					html: `<p class="mb-2">Shown in the Info section of your profile.</p><p class="small text-muted mb-0">Examples: he/him, she/her, they/them, any/all</p><p class="small text-muted mb-0">Due to people putting random strings, only specific pronouns are allowed (if your set of pronouns gets blocked, please let me know! -Index)</p>`,
 					input: "text",
 					inputValue: currentPronouns ?? "",
 					inputPlaceholder: "they/them",

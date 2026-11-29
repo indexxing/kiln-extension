@@ -25,6 +25,14 @@ export function parseAssetId(raw: string): number | null {
 	return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+export async function resolveAudioUrl(raw: string): Promise<string | null> {
+	const id = parseAssetId(raw);
+	if (id === null) return null;
+	const result = await sendMessage("getAssetAudio", id).catch(() => null);
+	const url = result?.ok && result.data.success ? result.data.url : undefined;
+	return url && POLYTORIA_CDN_URL.test(url) ? url : null;
+}
+
 export async function resolveDecalUrl(raw: string): Promise<string | null> {
 	const id = parseAssetId(raw);
 	if (id === null) return null;

@@ -1135,6 +1135,8 @@ const DirectMessage = z.object({
 	body: z.string(),
 	imageAssetId: z.number().nullable().default(null),
 	imageUrl: z.string().nullable().default(null),
+	audioAssetId: z.number().nullable().default(null),
+	audioUrl: z.string().nullable().default(null),
 	status: z.enum(["approved", "pending", "declined"]),
 	createdAt: z.string(),
 	readAt: z.string().nullable(),
@@ -1147,6 +1149,8 @@ export const MessagingStatusApi = z.object({
 		canMessage: z.boolean(),
 		unread: z.number(),
 		requests: z.number().default(0),
+		groupUnread: z.number().default(0),
+		groupInvites: z.number().default(0),
 	}),
 });
 export type MessagingStatusApi = z.infer<typeof MessagingStatusApi>;
@@ -1178,6 +1182,14 @@ export const DirectMessagesApi = z.object({
 		userId: z.number(),
 		username: z.string(),
 		thumbnail: z.string().nullable(),
+		playing: z
+			.object({
+				placeId: z.number(),
+				serverId: z.number(),
+				name: z.string(),
+			})
+			.nullable()
+			.default(null),
 		blocked: z.boolean(),
 		unavailableReason: z.string().nullable(),
 		request: z.enum(["incoming", "outgoing"]).nullable().default(null),
@@ -1194,6 +1206,90 @@ export const ReportDirectMessageApi = z.object({
 	data: z.object({ id: z.string() }),
 });
 export type ReportDirectMessageApi = z.infer<typeof ReportDirectMessageApi>;
+
+export const MAX_GROUP_MESSAGE_LENGTH = 1000;
+export const MAX_GROUP_NAME_LENGTH = 50;
+export const MAX_GROUP_MEMBERS = 25;
+
+const GroupMessage = z.object({
+	id: z.number(),
+	groupId: z.number(),
+	senderId: z.number(),
+	senderUsername: z.string(),
+	senderThumbnail: z.string().nullable(),
+	body: z.string(),
+	imageAssetId: z.number().nullable().default(null),
+	imageUrl: z.string().nullable().default(null),
+	audioAssetId: z.number().nullable().default(null),
+	audioUrl: z.string().nullable().default(null),
+	status: z.enum(["approved", "pending", "declined"]),
+	createdAt: z.string(),
+});
+export type GroupMessage = z.infer<typeof GroupMessage>;
+
+const GroupConversation = z.object({
+	id: z.number(),
+	name: z.string(),
+	memberCount: z.number(),
+	unread: z.number(),
+	lastMessage: GroupMessage.nullable(),
+	createdAt: z.string(),
+});
+export type GroupConversation = z.infer<typeof GroupConversation>;
+
+export const GroupConversationsApi = z.object({
+	data: z.array(GroupConversation),
+});
+export type GroupConversationsApi = z.infer<typeof GroupConversationsApi>;
+
+const GroupInvite = z.object({
+	groupId: z.number(),
+	name: z.string(),
+	memberCount: z.number(),
+	invitedBy: z.object({
+		userId: z.number(),
+		username: z.string(),
+		thumbnail: z.string().nullable(),
+	}),
+	createdAt: z.string(),
+});
+export type GroupInvite = z.infer<typeof GroupInvite>;
+
+export const GroupInvitesApi = z.object({ data: z.array(GroupInvite) });
+export type GroupInvitesApi = z.infer<typeof GroupInvitesApi>;
+
+const GroupMember = z.object({
+	userId: z.number(),
+	username: z.string(),
+	thumbnail: z.string().nullable(),
+	status: z.enum(["active", "invited"]),
+	owner: z.boolean(),
+});
+export type GroupMember = z.infer<typeof GroupMember>;
+
+export const GroupChatApi = z.object({
+	data: z.object({
+		id: z.number(),
+		name: z.string(),
+		ownerId: z.number(),
+		unavailableReason: z.string().nullable(),
+		members: z.array(GroupMember),
+		messages: z.array(GroupMessage),
+		hasMore: z.boolean(),
+	}),
+});
+export type GroupChatApi = z.infer<typeof GroupChatApi>;
+
+export const CreateGroupApi = z.object({
+	data: z.object({ id: z.number(), name: z.string() }),
+});
+export type CreateGroupApi = z.infer<typeof CreateGroupApi>;
+
+export const RenameGroupApi = CreateGroupApi;
+export type RenameGroupApi = z.infer<typeof RenameGroupApi>;
+
+export const SendGroupMessageApi = z.object({ data: GroupMessage });
+export type SendGroupMessageApi = z.infer<typeof SendGroupMessageApi>;
 
 export const NullDataApi = z.object({ data: z.null() });
 

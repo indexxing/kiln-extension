@@ -2368,6 +2368,16 @@
 				"misc",
 				"new"
 			]
+		},
+		{
+			"name": "Show Kiln notices",
+			"desc": "Show notice banners from Kiln, including announcements, update banners and deprecated feature warnings. Turn this off to hide all of them.",
+			"id": "allNotices",
+			"defaultEnabled": true,
+			"tags": [
+				"misc",
+				"new"
+			]
 		}
 	]
 }

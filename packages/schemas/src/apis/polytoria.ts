@@ -106,6 +106,42 @@ export const PlaceApiSchema = z.object({
 });
 export type PlaceApi = z.infer<typeof PlaceApiSchema>;
 
+export const GuildApiSchema = z.object({
+	id: z.number(),
+	name: z.string(),
+	description: z.string(),
+	thumbnail: z.string(),
+	banner: z.string().nullish(),
+	color: z.string().nullish(),
+	memberCount: z.number(),
+	isVerified: z.boolean().optional(),
+	creator: z
+		.object({
+			id: z.number(),
+			name: z.string(),
+		})
+		.optional(),
+});
+export type GuildApi = z.infer<typeof GuildApiSchema>;
+
+export const ForumThreadApiSchema = z.object({
+	id: z.number(),
+	title: z.string(),
+	content: z.string(),
+	isPinned: z.boolean().optional(),
+	isLocked: z.boolean().optional(),
+	rating: z.number().optional(),
+	author: z.object({
+		id: z.number(),
+		username: z.string(),
+		avatarIconUrl: z.string().optional(),
+	}),
+	category: z.object({ id: z.number(), name: z.string() }).optional(),
+	postedAt: z.string(),
+	total: z.number().optional(),
+});
+export type ForumThreadApi = z.infer<typeof ForumThreadApiSchema>;
+
 export const AvatarApiSchema = z.object({
 	id: z.string(),
 	colors: z.object({

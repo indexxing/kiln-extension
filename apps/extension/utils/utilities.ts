@@ -391,8 +391,16 @@ export async function injectUpdateBanner() {
 
 	const noticeId = `update-v${latest}`;
 	const dismissed = await dismissedNotices.getValue();
+	if (dismissed.includes("all-notices-disabled")) return;
 	if (dismissed.includes("update-notices-disabled")) return;
 	if (dismissed.includes(noticeId)) return;
+
+	const seenId = `seen-v${current}`;
+	const postUpdatePending =
+		!dismissed.includes("post-update-notices-disabled") &&
+		dismissed.some((id) => id.startsWith("seen-v")) &&
+		!dismissed.includes(seenId);
+	if (postUpdatePending) return;
 
 	const mainContent = document.querySelector(
 		'#main-content div[style^="min-height"]',
@@ -437,6 +445,7 @@ export async function injectPostUpdateBanner() {
 	const seenId = `seen-v${current}`;
 
 	const dismissed = await dismissedNotices.getValue();
+	if (dismissed.includes("all-notices-disabled")) return;
 	if (dismissed.includes("post-update-notices-disabled")) return;
 
 	const hasPriorSeenEntry = dismissed.some((id) => id.startsWith("seen-v"));
@@ -491,6 +500,7 @@ export async function injectNoticeBanners() {
 	if (!config.notices?.length) return;
 
 	const dismissed = await dismissedNotices.getValue();
+	if (dismissed.includes("all-notices-disabled")) return;
 	const mainContent = document.querySelector(
 		'#main-content div[style^="min-height"]',
 	);

@@ -228,6 +228,12 @@ export default defineContentScript({
 						);
 					}
 					if (
+						values.enabled.includes("customProfileThemes") ||
+						values.enabled.includes("improvedOfficialProfileThemes")
+					) {
+						view.suspendThemesWhileMessagingExpanded();
+					}
+					if (
 						values.enabled.includes("customProfileThemes") &&
 						getPreviewThemeId() === null &&
 						/^\/(u\/[^/]+|users\/\d+)\/?$/.test(window.location.pathname)

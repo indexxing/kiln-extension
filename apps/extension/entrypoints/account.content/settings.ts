@@ -135,6 +135,7 @@ function itemStore(item: {
 }
 
 const MISC_PREFERENCE_STORES: Record<string, MiscPreferenceStore> = {
+	allNotices: dismissedNoticeStore("all-notices-disabled"),
 	updateNotices: dismissedNoticeStore("update-notices-disabled"),
 	postUpdateNotices: dismissedNoticeStore("post-update-notices-disabled"),
 	showKilnDisclosures: itemStore(_showKilnDisclosures),

@@ -103,7 +103,7 @@ onMessage("getDirectMessages", ({ data: { userId, partnerId, before } }) =>
 
 onMessage(
 	"sendDirectMessage",
-	({ data: { userId, recipientId, body, imageAssetId } }) =>
+	({ data: { userId, recipientId, body, imageAssetId, audioAssetId } }) =>
 		handle(async () =>
 			withAuthSession(userId, (token, config) =>
 				safeFetch(
@@ -112,7 +112,7 @@ onMessage(
 					{
 						method: "POST",
 						headers: authHeaders(token),
-						body: JSON.stringify({ body, imageAssetId }),
+						body: JSON.stringify({ body, imageAssetId, audioAssetId }),
 					},
 				),
 			),
@@ -155,6 +155,177 @@ onMessage(
 			withAuthSession(userId, (token, config) =>
 				safeFetch(
 					`${config.resolvedUrls.extension}messages/${messageId}/report`,
+					Extension.ReportDirectMessageApi,
+					{
+						method: "POST",
+						headers: authHeaders(token),
+						body: JSON.stringify({ reason, details }),
+					},
+				),
+			),
+		),
+);
+
+const groupUrl = (base: string, path = "") => `${base}messages/groups${path}`;
+
+onMessage("getGroupConversations", ({ data: userId }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(config.resolvedUrls.extension),
+				Extension.GroupConversationsApi,
+				{ headers: authHeaders(token) },
+			),
+		),
+	),
+);
+
+onMessage("getGroupInvites", ({ data: userId }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(config.resolvedUrls.extension, "/invites"),
+				Extension.GroupInvitesApi,
+				{ headers: authHeaders(token) },
+			),
+		),
+	),
+);
+
+onMessage("respondGroupInvite", ({ data: { userId, groupId, accept } }) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(
+					config.resolvedUrls.extension,
+					`/${groupId}/${accept ? "accept" : "decline"}`,
+				),
+				Extension.NullDataApi,
+				{ method: "POST", headers: authHeaders(token) },
+			),
+		);
+		return null;
+	}),
+);
+
+onMessage("createGroupConversation", ({ data: { userId, name, memberIds } }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(config.resolvedUrls.extension),
+				Extension.CreateGroupApi,
+				{
+					method: "POST",
+					headers: authHeaders(token),
+					body: JSON.stringify({ name, memberIds }),
+				},
+			),
+		),
+	),
+);
+
+onMessage("getGroupChat", ({ data: { userId, groupId, before } }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(
+					config.resolvedUrls.extension,
+					`/${groupId}${before ? `?before=${before}` : ""}`,
+				),
+				Extension.GroupChatApi,
+				{ headers: authHeaders(token) },
+			),
+		),
+	),
+);
+
+onMessage("renameGroupConversation", ({ data: { userId, groupId, name } }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(config.resolvedUrls.extension, `/${groupId}`),
+				Extension.RenameGroupApi,
+				{
+					method: "PUT",
+					headers: authHeaders(token),
+					body: JSON.stringify({ name }),
+				},
+			),
+		),
+	),
+);
+
+onMessage(
+	"sendGroupMessage",
+	({ data: { userId, groupId, body, imageAssetId, audioAssetId } }) =>
+		handle(async () =>
+			withAuthSession(userId, (token, config) =>
+				safeFetch(
+					groupUrl(config.resolvedUrls.extension, `/${groupId}/messages`),
+					Extension.SendGroupMessageApi,
+					{
+						method: "POST",
+						headers: authHeaders(token),
+						body: JSON.stringify({ body, imageAssetId, audioAssetId }),
+					},
+				),
+			),
+		),
+);
+
+onMessage("markGroupConversationRead", ({ data: { userId, groupId } }) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(config.resolvedUrls.extension, `/${groupId}/read`),
+				Extension.NullDataApi,
+				{ method: "POST", headers: authHeaders(token) },
+			),
+		);
+		return null;
+	}),
+);
+
+onMessage("inviteGroupMember", ({ data: { userId, groupId, memberId } }) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(config.resolvedUrls.extension, `/${groupId}/members`),
+				Extension.NullDataApi,
+				{
+					method: "POST",
+					headers: authHeaders(token),
+					body: JSON.stringify({ userId: memberId }),
+				},
+			),
+		);
+		return null;
+	}),
+);
+
+onMessage("removeGroupMember", ({ data: { userId, groupId, memberId } }) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(
+					config.resolvedUrls.extension,
+					`/${groupId}/members/${memberId}`,
+				),
+				Extension.NullDataApi,
+				{ method: "DELETE", headers: authHeaders(token) },
+			),
+		);
+		return null;
+	}),
+);
+
+onMessage(
+	"reportGroupMessage",
+	({ data: { userId, messageId, reason, details } }) =>
+		handle(async () =>
+			withAuthSession(userId, (token, config) =>
+				safeFetch(
+					`${config.resolvedUrls.extension}messages/group-messages/${messageId}/report`,
 					Extension.ReportDirectMessageApi,
 					{
 						method: "POST",

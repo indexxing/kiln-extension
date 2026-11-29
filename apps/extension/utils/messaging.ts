@@ -185,6 +185,8 @@ export interface ProtocolMap {
 	): Promise<Result<Extension.ItemThumbnailMapApi>>;
 
 	getPlace(id: number): Promise<Result<Polytoria.PlaceApi>>;
+	getGuild(id: number): Promise<Result<Polytoria.GuildApi>>;
+	getForumThread(id: number): Promise<Result<Polytoria.ForumThreadApi>>;
 	getPlaceGamepasses(placeId: number): Promise<Result<Polytoria.GamepassesApi>>;
 	getFavoritedPlaces(userId: number): Promise<Result<Polytoria.PlaceApi[]>>;
 	favoritePlace(data: {
@@ -632,6 +634,7 @@ export interface ProtocolMap {
 		recipientId: number;
 		body: string;
 		imageAssetId?: number;
+		audioAssetId?: number;
 	}): Promise<Result<Extension.SendDirectMessageApi>>;
 	markDirectConversationRead(data: {
 		userId: number;
@@ -643,6 +646,57 @@ export interface ProtocolMap {
 		blocked: boolean;
 	}): Promise<Result<null>>;
 	reportDirectMessage(data: {
+		userId: number;
+		messageId: number;
+		reason: Extension.MessageReportReason;
+		details?: string;
+	}): Promise<Result<Extension.ReportDirectMessageApi>>;
+	getGroupConversations(
+		userId: number,
+	): Promise<Result<Extension.GroupConversationsApi>>;
+	getGroupInvites(userId: number): Promise<Result<Extension.GroupInvitesApi>>;
+	respondGroupInvite(data: {
+		userId: number;
+		groupId: number;
+		accept: boolean;
+	}): Promise<Result<null>>;
+	createGroupConversation(data: {
+		userId: number;
+		name: string;
+		memberIds: number[];
+	}): Promise<Result<Extension.CreateGroupApi>>;
+	getGroupChat(data: {
+		userId: number;
+		groupId: number;
+		before?: number;
+	}): Promise<Result<Extension.GroupChatApi>>;
+	renameGroupConversation(data: {
+		userId: number;
+		groupId: number;
+		name: string;
+	}): Promise<Result<Extension.RenameGroupApi>>;
+	sendGroupMessage(data: {
+		userId: number;
+		groupId: number;
+		body: string;
+		imageAssetId?: number;
+		audioAssetId?: number;
+	}): Promise<Result<Extension.SendGroupMessageApi>>;
+	markGroupConversationRead(data: {
+		userId: number;
+		groupId: number;
+	}): Promise<Result<null>>;
+	inviteGroupMember(data: {
+		userId: number;
+		groupId: number;
+		memberId: number;
+	}): Promise<Result<null>>;
+	removeGroupMember(data: {
+		userId: number;
+		groupId: number;
+		memberId: number;
+	}): Promise<Result<null>>;
+	reportGroupMessage(data: {
 		userId: number;
 		messageId: number;
 		reason: Extension.MessageReportReason;

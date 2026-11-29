@@ -37,3 +37,20 @@ onMessage("getGuildCreations", ({ data: { guildId, page, limit } }) =>
 		);
 	}),
 );
+
+onMessage("getGuild", ({ data: guildId }) =>
+	handle(async () => {
+		const config = await withApi("public_api", "public");
+		return pullKVCache(
+			"guilds",
+			String(guildId),
+			() =>
+				safeFetch(
+					`${config.resolvedUrls.public}guilds/${guildId}`,
+					Polytoria.GuildApiSchema,
+				),
+			5 * 60 * 1000,
+			false,
+		);
+	}),
+);
