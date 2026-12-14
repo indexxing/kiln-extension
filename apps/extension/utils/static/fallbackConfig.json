@@ -9,46 +9,73 @@
 		"currencyRates": true
 	},
 	"flags": {
-		"apis.usePublicApiProxy": false,
-		"apis.isExtensionApiStable": true,
-		"features.placeConsumablesTab.enabled": false,
-		"features.placeReviews.requireAnonymousText": true,
-		"features.outfitManagement.enabled": false,
-		"features.customProfileThemes.useThisTheme": false,
-		"general.futureOfKilnNotice.visible": false,
 		"apis.extension.newVerificationsEnabled": true,
 		"apis.extension.probationMode": false,
-		"features.guildCreationsTab.showOnEventsGuild": true,
+		"apis.usePublicApiProxy": false,
+		"features.customProfileThemes.christmasEffects": true,
+		"features.customProfileThemes.extremeDensity": true,
 		"features.customProfileThemes.halloweenEffects": false,
+		"features.customProfileThemes.hanukkahEffects": true,
+		"features.customProfileThemes.newYearsEffects": true,
 		"features.customProfileThemes.thanksgivingEffects": false,
-		"features.customProfileThemes.christmasEffects": false,
-		"features.privateMessaging.enabled": true,
-		"features.eventProgressTracker.enabled": true,
-		"features.placeRecommendations.enabled": false,
-		"general.addon.released": false,
-		"features.sideProjectForumCard.enabled": true,
-		"features.sideProjectForumCard.dismissible": false,
-		"features.privateMessaging.hide": false,
-		"features.addonLibrary.hide": false,
+		"features.customProfileThemes.useThisTheme": false,
+		"features.eventProgressTracker.enabled": false,
+		"features.guildCreationsTab.showOnEventsGuild": true,
+		"features.modelUploader.enabled": false,
+		"features.modelUploader.hide": true,
+		"features.placeAIDisclosures.enabled": false,
 		"features.placeAIDisclosures.hide": true,
-		"features.placeAIDisclosures.enabled": false
+		"features.placeRecommendations.enabled": false,
+		"features.recap.enabled": false,
+		"features.recap.hide": true,
+		"features.sideProjectForumCard.dismissible": false,
+		"features.sideProjectForumCard.enabled": true,
+		"general.addon.released": false
 	},
 	"limits": {
 		"maxPinnedWorlds": 25,
+		"maxPinnedAchievements": 5,
+		"maxStarredImages": 100,
 		"maxNFTItems": 50,
 		"maxNFTSerialsPerItem": 10,
 		"maxNLFItems": 50,
 		"maxBlockedTraders": 200,
+		"maxTradeTemplateSlots": 3,
 		"maxPublishedThemes": 15,
-		"maxPublishedAddons": 5,
-		"maxAddonThumbnailBytes": 524288,
-		"maxPinnedAchievements": 5,
-		"minReviewPlaytimeMinutes": 5,
-		"maxStarredImages": 100,
 		"maxProfileThemeSlots": 3,
 		"maxProfileThemeStickers": 30,
 		"maxProfileThemeNotes": 10,
-		"maxTradeTemplateSlots": 3
+		"maxPublishedAddons": 5,
+		"maxAddonThumbnailBytes": 524288,
+		"minReviewPlaytimeMinutes": 5,
+		"maxGroupMembers": 50
+	},
+	"currentEvent": {
+		"name": "Jollytoria",
+		"link": "https://polytoria.com/home?jollytoria",
+		"backgroundUrl": "https://blog.polytoria.com/content/images/size/w2000/2026/12/Render.png",
+		"backgroundGradient": "linear-gradient(rgb(93 0 0 / 80%), rgb(39 82 0 / 80%))",
+		"description": "Each day, at 7 PM (UTC), a new gift will become available from a specific Polytoria world!",
+		"entityLabel": "Gifts Collected",
+		"slug": "christmas26"
+	},
+	"recapEvents": {
+		"2026": [
+			{
+				"slug": "treasure25",
+				"name": "Treasure O' Toria 2025",
+				"placeId": 12341,
+				"icon": "fa-skull-crossbones",
+				"accent": "#38bdf8"
+			},
+			{
+				"slug": "halloween26",
+				"name": "Trick O' Toria 2026: Trouble in Samhaven",
+				"placeId": 145500,
+				"icon": "fa-ghost",
+				"accent": "#fb923c"
+			}
+		]
 	},
 	"users": {
 		"generativeAI": [

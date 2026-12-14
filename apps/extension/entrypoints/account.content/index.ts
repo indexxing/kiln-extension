@@ -95,12 +95,6 @@ export default defineContentScript({
 							avatar.customBodyColorHexCodes(showDisclosures),
 						);
 					}
-
-					if (values.enabled.includes("outfitManagement")) {
-						runFeature("outfitManagement", () =>
-							avatar.outfitManagement(showDisclosures),
-						);
-					}
 				}
 			});
 		});

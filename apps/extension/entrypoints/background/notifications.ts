@@ -16,28 +16,40 @@
 
 import { Extension } from "@kiln/schemas";
 import { onMessage } from "@/utils/messaging";
-import { handle, safeFetch, withAuthSession } from "./shared";
+import { expireKVCache, pullKVCache } from "@/utils/utilities";
+import { dedupe, handle, safeFetch, withAuthSession } from "./shared";
 
-onMessage("getKilnNotifications", ({ data: userId }) =>
+const STATE_CACHE_TTL = 45 * 1000;
+
+onMessage("getState", ({ data: userId }) =>
 	handle(async () =>
-		withAuthSession(userId, (token, config) =>
-			safeFetch(
-				`${config.resolvedUrls.extension}notifications`,
-				Extension.NotificationsApi,
-				{
-					headers: {
-						Authorization: `Bearer ${token}`,
-						"x-kiln-version": browser.runtime.getManifest().version,
-					},
-				},
+		dedupe(`state:${userId}`, () =>
+			pullKVCache(
+				"state",
+				String(userId),
+				() =>
+					withAuthSession(userId, (token, config) =>
+						safeFetch(
+							`${config.resolvedUrls.extension}state`,
+							Extension.StateApi,
+							{
+								headers: {
+									Authorization: `Bearer ${token}`,
+									"x-kiln-version": browser.runtime.getManifest().version,
+								},
+							},
+						),
+					),
+				STATE_CACHE_TTL,
+				false,
 			),
 		),
 	),
 );
 
 onMessage("markKilnNotificationSeen", ({ data: { userId, notificationId } }) =>
-	handle(async () =>
-		withAuthSession(userId, (token, config) =>
+	handle(async () => {
+		const result = await withAuthSession(userId, (token, config) =>
 			safeFetch(
 				`${config.resolvedUrls.extension}notifications/${notificationId}/seen`,
 				Extension.MarkNotificationSeenApi,
@@ -49,6 +61,8 @@ onMessage("markKilnNotificationSeen", ({ data: { userId, notificationId } }) =>
 					},
 				},
 			),
-		),
-	),
+		);
+		await expireKVCache("state", String(userId));
+		return result;
+	}),
 );

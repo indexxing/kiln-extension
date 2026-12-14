@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { Polytoria } from "@kiln/schemas";
+import { pageFetch } from "@/utils/pageFetch";
 import { _reportedOutfits } from "@/utils/storage";
 import { getApiSession } from "@/utils/utilities";
 
@@ -31,11 +32,11 @@ async function crawlOutfits(): Promise<SyncedOutfit[]> {
 	const outfits: SyncedOutfit[] = [];
 
 	for (let page = 1; page <= MAX_PAGES; page++) {
-		const res = await fetch(`/api/avatar/outfits?page=${page}`, {
+		const res = await pageFetch(`/api/avatar/outfits?page=${page}`, {
 			credentials: "include",
 		});
 		if (!res.ok) throw new Error(`Failed to fetch outfits (${res.status})`);
-		const json = Polytoria.OutfitsApiSchema.parse(await res.json());
+		const json = Polytoria.OutfitsApiSchema.parse(JSON.parse(await res.text()));
 
 		for (const outfit of json.data) {
 			outfits.push({

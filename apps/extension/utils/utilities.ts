@@ -17,6 +17,7 @@
 import type { Extension } from "@kiln/schemas";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
+import { logCacheHit } from "@/utils/requestLog";
 import fallbackConfig from "./static/fallbackConfig.json";
 import fallbackCurrencyRates from "./static/fallbackCurrencyRates.json";
 import staticMetadata from "./static/metadata.json";
@@ -312,12 +313,9 @@ export async function injectVerificationBanner() {
 
 	const config = await getConfig();
 
-	if (
-		!config.apiAvailability.extension ||
-		!getFlag(config.flags, "apis.isExtensionApiStable", true)
-	) {
+	if (!config.apiAvailability.extension) {
 		console.warn(
-			"[Kiln] Extension API is disabled or not yet stable, rejecting verification banner..",
+			"[Kiln] Extension API is disabled, rejecting verification banner..",
 		);
 		return;
 	}
@@ -756,6 +754,8 @@ export async function pullKVCache(
 		forceReplenish ||
 		(expiry !== -1 && overlap >= expiry);
 
+	if (!shouldReplenish) logCacheHit(store);
+
 	if (shouldReplenish) {
 		if (import.meta.env.MODE == "development") {
 			console.info(
@@ -815,6 +815,7 @@ export async function pullBulkKVCache<T>(
 		if (stale) {
 			missing.push(key);
 		} else {
+			logCacheHit(store);
 			result[key] = cacheStorage[store][key];
 		}
 	}
@@ -1393,12 +1394,10 @@ export async function renderKilnNotifications(userId: number): Promise<void> {
 		});
 	}
 
-	const serverResult = await sendMessage("getKilnNotifications", userId).catch(
-		() => null,
-	);
+	const serverResult = await sendMessage("getState", userId).catch(() => null);
 	if (!serverResult?.ok) return;
 
-	for (const notification of serverResult.data.data) {
+	for (const notification of serverResult.data.data.notifications) {
 		const date = new Date(notification.createdAt);
 		if (oldestExistingDate !== null && date < oldestExistingDate) continue;
 

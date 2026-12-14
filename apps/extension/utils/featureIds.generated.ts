@@ -91,7 +91,6 @@ export const ALL_FEATURE_IDS = [
 	"condensedJoinedGuildsList",
 	"v2WorldLabels",
 	"securityKeyRenaming",
-	"outfitManagement",
 	"streakFreezeDisplay",
 	"myFeedPosts",
 	"searchFeedPosts",
@@ -128,7 +127,10 @@ export const ALL_FEATURE_IDS = [
 	"pronouns",
 	"placeRecommendations",
 	"tradeTemplates",
-	"improvedOfficialProfileThemes"
+	"improvedOfficialProfileThemes",
+	"recap",
+	"darkWinter",
+	"modelUploader"
 ] as const;
 
 export type FeatureId = (typeof ALL_FEATURE_IDS)[number];

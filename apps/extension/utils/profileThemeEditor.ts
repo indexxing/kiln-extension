@@ -25,6 +25,8 @@ import {
 	DEFAULT_MAX_STICKERS,
 	extrasFromTheme,
 	DEFAULT_MAX_NOTES,
+	MAX_MUSIC_TITLE,
+	MAX_MUSIC_TRACKS,
 	MAX_VIDEOS,
 	PROFILE_SECTIONS,
 	type ProfileAmbientType,
@@ -33,6 +35,7 @@ import {
 	type ProfilePointerEffects,
 	type ProfileSticker,
 	type ProfileThemeExtras,
+	parsePolytoriaAudioId,
 	parseYouTubeId,
 	stickerAnchorLabel,
 	stickerPlacementAt,
@@ -70,6 +73,7 @@ import { createVisualCssEditor } from "@/utils/visualCssEditor";
 import {
 	AMBIENT_TYPES,
 	ambientDefaultColor,
+	SIDED_AMBIENT_TYPES,
 	CARD_PRESET_OPACITY,
 	CHRISTMAS_AMBIENT_TYPES,
 	CHRISTMAS_POINTER_CLICKS,
@@ -77,6 +81,12 @@ import {
 	HALLOWEEN_AMBIENT_TYPES,
 	HALLOWEEN_POINTER_CLICKS,
 	HALLOWEEN_POINTER_TRAILS,
+	HANUKKAH_AMBIENT_TYPES,
+	HANUKKAH_POINTER_CLICKS,
+	HANUKKAH_POINTER_TRAILS,
+	NEW_YEARS_AMBIENT_TYPES,
+	NEW_YEARS_POINTER_CLICKS,
+	NEW_YEARS_POINTER_TRAILS,
 	THANKSGIVING_AMBIENT_TYPES,
 	THANKSGIVING_POINTER_CLICKS,
 	THANKSGIVING_POINTER_TRAILS,
@@ -184,11 +194,38 @@ function usesChristmasEffects(extras: ProfileThemeExtras): boolean {
 	);
 }
 
+const HANUKKAH_FLAG = "features.customProfileThemes.hanukkahEffects";
+
+function usesHanukkahEffects(extras: ProfileThemeExtras): boolean {
+	return (
+		HANUKKAH_AMBIENT_TYPES.some((t) => t.key === extras.ambient?.type) ||
+		HANUKKAH_POINTER_CLICKS.some(
+			(t) => t.key === extras.pointerEffects?.click,
+		) ||
+		HANUKKAH_POINTER_TRAILS.some((t) => t.key === extras.pointerEffects?.trail)
+	);
+}
+
+const NEW_YEARS_FLAG = "features.customProfileThemes.newYearsEffects";
+const EXTREME_DENSITY_FLAG = "features.customProfileThemes.extremeDensity";
+
+function usesNewYearsEffects(extras: ProfileThemeExtras): boolean {
+	return (
+		NEW_YEARS_AMBIENT_TYPES.some((t) => t.key === extras.ambient?.type) ||
+		NEW_YEARS_POINTER_CLICKS.some(
+			(t) => t.key === extras.pointerEffects?.click,
+		) ||
+		NEW_YEARS_POINTER_TRAILS.some((t) => t.key === extras.pointerEffects?.trail)
+	);
+}
+
 function sanitizeImportedExtras(
 	data: Record<string, any>,
 	allowHalloween: boolean,
 	allowThanksgiving: boolean,
 	allowChristmas: boolean,
+	allowHanukkah: boolean,
+	allowNewYears: boolean,
 	maxStickers: number,
 	maxNotes: number,
 ): ProfileThemeExtras {
@@ -199,18 +236,24 @@ function sanitizeImportedExtras(
 		...(allowHalloween ? HALLOWEEN_AMBIENT_TYPES.map((t) => t.key) : []),
 		...(allowThanksgiving ? THANKSGIVING_AMBIENT_TYPES.map((t) => t.key) : []),
 		...(allowChristmas ? CHRISTMAS_AMBIENT_TYPES.map((t) => t.key) : []),
+		...(allowHanukkah ? HANUKKAH_AMBIENT_TYPES.map((t) => t.key) : []),
+		...(allowNewYears ? NEW_YEARS_AMBIENT_TYPES.map((t) => t.key) : []),
 	];
 	const clickOptions: string[] = [
 		...POINTER_CLICK_OPTIONS,
 		...(allowHalloween ? HALLOWEEN_POINTER_CLICKS.map((t) => t.key) : []),
 		...(allowThanksgiving ? THANKSGIVING_POINTER_CLICKS.map((t) => t.key) : []),
 		...(allowChristmas ? CHRISTMAS_POINTER_CLICKS.map((t) => t.key) : []),
+		...(allowHanukkah ? HANUKKAH_POINTER_CLICKS.map((t) => t.key) : []),
+		...(allowNewYears ? NEW_YEARS_POINTER_CLICKS.map((t) => t.key) : []),
 	];
 	const trailOptions: string[] = [
 		...POINTER_TRAIL_OPTIONS,
 		...(allowHalloween ? HALLOWEEN_POINTER_TRAILS.map((t) => t.key) : []),
 		...(allowThanksgiving ? THANKSGIVING_POINTER_TRAILS.map((t) => t.key) : []),
 		...(allowChristmas ? CHRISTMAS_POINTER_TRAILS.map((t) => t.key) : []),
+		...(allowHanukkah ? HANUKKAH_POINTER_TRAILS.map((t) => t.key) : []),
+		...(allowNewYears ? NEW_YEARS_POINTER_TRAILS.map((t) => t.key) : []),
 	];
 
 	const usernameStyle =
@@ -271,6 +314,10 @@ function sanitizeImportedExtras(
 					color: isValidHex(data.ambient.color)
 						? (data.ambient.color as string)
 						: undefined,
+					...(data.ambient.side === "left" &&
+					SIDED_AMBIENT_TYPES.includes(data.ambient.type)
+						? { side: "left" as const }
+						: {}),
 				}
 			: undefined;
 
@@ -294,6 +341,7 @@ function sanitizeImportedExtras(
 						? data.cardStyle.hover
 						: undefined,
 					liquidGlass: data.cardStyle.liquidGlass === true || undefined,
+					snowHeaders: data.cardStyle.snowHeaders === true || undefined,
 				}
 			: undefined;
 
@@ -419,6 +467,23 @@ function sanitizeImportedExtras(
 					.map((v) => ({
 						id: typeof v.id === "string" && v.id ? v.id : crypto.randomUUID(),
 						videoId: parseYouTubeId(v.videoId) as string,
+					}))
+			: undefined,
+		music: Array.isArray(data.music)
+			? (data.music as Record<string, any>[])
+					.filter(
+						(m) =>
+							isObject(m) &&
+							Number.isInteger(m.assetId) &&
+							m.assetId > 0 &&
+							typeof m.title === "string" &&
+							m.title.trim(),
+					)
+					.slice(0, MAX_MUSIC_TRACKS)
+					.map((m) => ({
+						id: typeof m.id === "string" && m.id ? m.id : crypto.randomUUID(),
+						assetId: m.assetId as number,
+						title: (m.title as string).trim().slice(0, MAX_MUSIC_TITLE),
 					}))
 			: undefined,
 		cardStyle,
@@ -574,6 +639,22 @@ async function doOpenProfileThemeEditor({
 	const christmasEnabled =
 		getFlag(config?.flags, CHRISTMAS_FLAG) ||
 		usesChristmasEffects(workingExtras);
+	const hanukkahEnabled =
+		getFlag(config?.flags, HANUKKAH_FLAG) || usesHanukkahEffects(workingExtras);
+	const newYearsEnabled =
+		getFlag(config?.flags, NEW_YEARS_FLAG) ||
+		usesNewYearsEffects(workingExtras);
+	const extremeDensityEnabled =
+		getFlag(config?.flags, EXTREME_DENSITY_FLAG) ||
+		(workingExtras.ambient?.density ?? 0) > 3;
+	const newYearsOptions = (options: { key: string; label: string }[]) =>
+		newYearsEnabled
+			? `<optgroup label="New Year's Eve">${options.map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}</optgroup>`
+			: "";
+	const hanukkahOptions = (options: { key: string; label: string }[]) =>
+		hanukkahEnabled
+			? `<optgroup label="Hanukkah">${options.map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}</optgroup>`
+			: "";
 	const christmasOptions = (options: { key: string; label: string }[]) =>
 		christmasEnabled
 			? `<optgroup label="Christmas">${options.map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}</optgroup>`
@@ -982,6 +1063,26 @@ async function doOpenProfileThemeEditor({
 			</div>
 
 			<div class="card mb-2">
+				<div class="card-header fw-semibold d-flex justify-content-between align-items-center kiln-pte-section-hdr" style="cursor:pointer;border-radius:inherit;border:none;" data-body="kiln-pte-music-body">
+					<span>Music Playlist</span><i class="fas fa-chevron-down"></i>
+				</div>
+				<div class="card-body" id="kiln-pte-music-body" style="display:none;">
+					<p class="small text-muted mb-2">Add up to ${MAX_MUSIC_TRACKS} Polytoria audio tracks. Tracks play in the order shown below, in a small player in the bottom-left corner. Music never plays until a visitor presses play. New tracks are checked by a moderator before others see them.</p>
+					<div class="d-flex flex-column gap-1">
+						<input type="text" id="kiln-pte-music-asset" class="form-control form-control-sm"
+						       placeholder="Audio asset ID or link…" style="min-width:0;" />
+						<div class="d-flex gap-1 align-items-center">
+							<input type="text" id="kiln-pte-music-title" class="form-control form-control-sm flex-fill"
+							       placeholder="Track title…" maxlength="${MAX_MUSIC_TITLE}" style="min-width:0;" />
+							<button class="btn btn-outline-secondary btn-sm flex-shrink-0" id="kiln-pte-music-add"><i class="fas fa-plus me-1"></i>Add</button>
+						</div>
+					</div>
+					<div id="kiln-pte-music-status" class="small text-muted mt-1 mb-2" style="min-height:1.1em;"></div>
+					<div id="kiln-pte-music-list"></div>
+				</div>
+			</div>
+
+			<div class="card mb-2">
 				<div class="card-header fw-semibold d-flex justify-content-between align-items-center kiln-pte-section-hdr" style="cursor:pointer;border-radius:inherit;border:none;" data-body="kiln-pte-ambient-body">
 					<span>Ambient Effects</span><i class="fas fa-chevron-down"></i>
 				</div>
@@ -995,6 +1096,8 @@ async function doOpenProfileThemeEditor({
 								${halloweenOptions(HALLOWEEN_AMBIENT_TYPES)}
 								${thanksgivingOptions(THANKSGIVING_AMBIENT_TYPES)}
 								${christmasOptions(CHRISTMAS_AMBIENT_TYPES)}
+								${hanukkahOptions(HANUKKAH_AMBIENT_TYPES)}
+								${newYearsOptions(NEW_YEARS_AMBIENT_TYPES)}
 							</select>
 						</div>
 						<div class="col-6">
@@ -1003,8 +1106,16 @@ async function doOpenProfileThemeEditor({
 								<option value="1">Light</option>
 								<option value="2">Medium</option>
 								<option value="3">Heavy</option>
+								${extremeDensityEnabled ? '<option value="6">Extreme</option>' : ""}
 							</select>
 						</div>
+					</div>
+					<div class="mb-2" id="kiln-pte-ambient-side-row" style="display:none;">
+						<label class="form-label small text-muted mb-1">Side</label>
+						<select id="kiln-pte-ambient-side" class="form-select form-select-sm">
+							<option value="right">Right</option>
+							<option value="left">Left</option>
+						</select>
 					</div>
 					<div class="d-flex align-items-center gap-2">
 						<input type="color" id="kiln-pte-ambient-color" class="kiln-te-color-picker" />
@@ -1054,6 +1165,10 @@ async function doOpenProfileThemeEditor({
 							<label for="kiln-pte-cards-liquid" class="form-check-label small">
 								Fancy liquid glass <span class="text-muted">(Chrome only)</span>
 							</label>
+						</div>
+						<div class="form-check form-switch mb-2">
+							<input type="checkbox" id="kiln-pte-cards-snow" class="form-check-input" />
+							<label for="kiln-pte-cards-snow" class="form-check-label small">Snow on card headers</label>
 						</div>
 						<label class="form-label small text-muted mb-1">Tint</label>
 						<div class="d-flex align-items-center gap-2 mb-2">
@@ -1135,6 +1250,8 @@ async function doOpenProfileThemeEditor({
 								${halloweenOptions(HALLOWEEN_POINTER_CLICKS)}
 								${thanksgivingOptions(THANKSGIVING_POINTER_CLICKS)}
 								${christmasOptions(CHRISTMAS_POINTER_CLICKS)}
+								${hanukkahOptions(HANUKKAH_POINTER_CLICKS)}
+								${newYearsOptions(NEW_YEARS_POINTER_CLICKS)}
 							</select>
 						</div>
 						<div class="col-6">
@@ -1148,6 +1265,8 @@ async function doOpenProfileThemeEditor({
 								${halloweenOptions(HALLOWEEN_POINTER_TRAILS)}
 								${thanksgivingOptions(THANKSGIVING_POINTER_TRAILS)}
 								${christmasOptions(CHRISTMAS_POINTER_TRAILS)}
+								${hanukkahOptions(HANUKKAH_POINTER_TRAILS)}
+								${newYearsOptions(NEW_YEARS_POINTER_TRAILS)}
 							</select>
 						</div>
 					</div>
@@ -2217,6 +2336,8 @@ async function doOpenProfileThemeEditor({
 					halloweenEnabled,
 					thanksgivingEnabled,
 					christmasEnabled,
+					hanukkahEnabled,
+					newYearsEnabled,
 					maxStickers,
 					maxNotes,
 				),
@@ -2606,7 +2727,7 @@ async function doOpenProfileThemeEditor({
 		updateStateBadge();
 		setStatus(
 			saved.approvalStatus === "pending"
-				? '<span class="text-warning"><i class="fas fa-hourglass-half me-1"></i>Saved. Your background image, notes or videos need a quick review before others see the theme.</span>'
+				? '<span class="text-warning"><i class="fas fa-hourglass-half me-1"></i>Saved. Your background image, notes, videos or music need a quick review before others see the theme.</span>'
 				: saved.inaccessible
 					? '<span class="text-warning"><i class="fas fa-eye-low-vision me-1"></i>Saved, but it was detected as hard to read, so only players who allow inaccessible themes will see it.</span>'
 					: '<span class="text-success"><i class="fas fa-check me-1"></i>Saved! Other Kiln users will see this on your profile.</span>',
@@ -2706,10 +2827,17 @@ async function doOpenProfileThemeEditor({
 	const videoAdd = el<HTMLButtonElement>("kiln-pte-video-add");
 	const videoStatus = el("kiln-pte-video-status");
 	const videoList = el("kiln-pte-video-list");
+	const musicAsset = el<HTMLInputElement>("kiln-pte-music-asset");
+	const musicTitle = el<HTMLInputElement>("kiln-pte-music-title");
+	const musicAdd = el<HTMLButtonElement>("kiln-pte-music-add");
+	const musicStatus = el("kiln-pte-music-status");
+	const musicList = el("kiln-pte-music-list");
 	const ambientType = el<HTMLSelectElement>("kiln-pte-ambient-type");
 	const ambientDensity = el<HTMLSelectElement>("kiln-pte-ambient-density");
 	const ambientColor = el<HTMLInputElement>("kiln-pte-ambient-color");
 	const ambientColorAuto = el<HTMLInputElement>("kiln-pte-ambient-color-auto");
+	const ambientSide = el<HTMLSelectElement>("kiln-pte-ambient-side");
+	const ambientSideRow = el<HTMLElement>("kiln-pte-ambient-side-row");
 	const layoutLists = {
 		left: el("kiln-pte-layout-left"),
 		right: el("kiln-pte-layout-right"),
@@ -2747,6 +2875,9 @@ async function doOpenProfileThemeEditor({
 		ambientColor.disabled = !ambient?.color;
 		ambientDensity.disabled = !ambient;
 		ambientColorAuto.disabled = !ambient;
+		ambientSide.value = ambient?.side ?? "right";
+		ambientSideRow.style.display =
+			ambient && SIDED_AMBIENT_TYPES.includes(ambient.type) ? "" : "none";
 
 		stickerStatus.textContent = "";
 		renderStickerList();
@@ -2754,6 +2885,8 @@ async function doOpenProfileThemeEditor({
 		renderNoteList();
 		videoStatus.textContent = "";
 		renderVideoList();
+		musicStatus.textContent = "";
+		renderMusicList();
 		renderLayoutLists();
 		syncNewExtrasInputs();
 	}
@@ -2843,6 +2976,9 @@ async function doOpenProfileThemeEditor({
 					type,
 					density: Number(ambientDensity.value),
 					...(ambientColorAuto.checked ? {} : { color: ambientColor.value }),
+					...(SIDED_AMBIENT_TYPES.includes(type) && ambientSide.value === "left"
+						? { side: "left" as const }
+						: {}),
 				}
 			: undefined;
 		if (ambientColorAuto.checked)
@@ -2850,9 +2986,16 @@ async function doOpenProfileThemeEditor({
 		ambientColor.disabled = !type || ambientColorAuto.checked;
 		ambientDensity.disabled = !type;
 		ambientColorAuto.disabled = !type;
+		ambientSideRow.style.display =
+			type && SIDED_AMBIENT_TYPES.includes(type) ? "" : "none";
 		refreshPreview();
 	}
-	for (const input of [ambientType, ambientDensity, ambientColorAuto])
+	for (const input of [
+		ambientType,
+		ambientDensity,
+		ambientColorAuto,
+		ambientSide,
+	])
 		input.addEventListener("change", readAmbient);
 	ambientColor.addEventListener("input", readAmbient);
 
@@ -3114,6 +3257,87 @@ async function doOpenProfileThemeEditor({
 		renderVideoList();
 		refreshPreview();
 	});
+	function renderMusicList() {
+		const tracks = workingExtras.music ?? [];
+		musicAdd.disabled = tracks.length >= MAX_MUSIC_TRACKS;
+		musicList.innerHTML = "";
+		tracks.forEach((track, i) => {
+			const row = document.createElement("div");
+			row.className = "d-flex align-items-center gap-2 border rounded p-2 mb-2";
+			row.style.borderColor = "rgba(128,128,128,0.25)";
+			const label = document.createElement("span");
+			label.className = "small flex-fill text-truncate";
+			label.textContent = `${i + 1}. ${track.title}`;
+			label.title = `Asset ${track.assetId}`;
+			row.appendChild(label);
+			const action = (text: string, title: string, run: () => void) => {
+				const button = document.createElement("button");
+				button.type = "button";
+				button.title = title;
+				button.textContent = text;
+				Object.assign(button.style, {
+					background: "none",
+					border: "none",
+					padding: "0 2px",
+					cursor: "pointer",
+					color: "rgba(255,255,255,0.4)",
+					fontSize: "0.8rem",
+					lineHeight: "1",
+					flexShrink: "0",
+				});
+				button.addEventListener("click", () => {
+					run();
+					renderMusicList();
+					refreshPreview();
+				});
+				row.appendChild(button);
+			};
+			const move = (to: number) => {
+				const next = [...tracks];
+				const [item] = next.splice(i, 1);
+				next.splice(to, 0, item);
+				workingExtras.music = next;
+			};
+			if (i > 0) action("↑", "Move up", () => move(i - 1));
+			if (i < tracks.length - 1) action("↓", "Move down", () => move(i + 1));
+			action("✕", "Remove", () => {
+				workingExtras.music = tracks.filter((t) => t !== track);
+			});
+			musicList.appendChild(row);
+		});
+	}
+
+	musicAdd.addEventListener("click", () => {
+		const tracks = workingExtras.music ?? [];
+		if (tracks.length >= MAX_MUSIC_TRACKS) return;
+		const assetId = parsePolytoriaAudioId(musicAsset.value);
+		if (!assetId) {
+			musicStatus.textContent = "Enter a Polytoria audio asset ID or link.";
+			return;
+		}
+		const title = musicTitle.value.trim().slice(0, MAX_MUSIC_TITLE);
+		if (!title) {
+			musicStatus.textContent = "Give the track a title.";
+			return;
+		}
+		if (tracks.some((t) => t.assetId === assetId)) {
+			musicStatus.textContent = "That track is already in your playlist.";
+			return;
+		}
+		workingExtras.music = [
+			...tracks,
+			{ id: crypto.randomUUID(), assetId, title },
+		];
+		musicAsset.value = "";
+		musicTitle.value = "";
+		musicStatus.textContent = "Added.";
+		renderMusicList();
+		refreshPreview();
+	});
+	musicTitle.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") musicAdd.click();
+	});
+
 	videoUrl.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") videoAdd.click();
 	});
@@ -3197,6 +3421,7 @@ async function doOpenProfileThemeEditor({
 	const cardsHover = el<HTMLSelectElement>("kiln-pte-cards-hover");
 	const cardsLiquidRow = el("kiln-pte-cards-liquid-row");
 	const cardsLiquid = el<HTMLInputElement>("kiln-pte-cards-liquid");
+	const cardsSnow = el<HTMLInputElement>("kiln-pte-cards-snow");
 	const cardsTint = el<HTMLInputElement>("kiln-pte-cards-tint");
 	const cardsTintAuto = el<HTMLInputElement>("kiln-pte-cards-tint-auto");
 	const cardsOpacity = el<HTMLInputElement>("kiln-pte-cards-opacity");
@@ -3234,6 +3459,7 @@ async function doOpenProfileThemeEditor({
 		cardsHover.value = cards?.hover ?? "none";
 		cardsLiquidRow.style.display = cardsPreset.value === "glass" ? "" : "none";
 		cardsLiquid.checked = !!cards?.liquidGlass;
+		cardsSnow.checked = !!cards?.snowHeaders;
 		cardsTintAuto.checked = !cards?.tint;
 		cardsTint.value = cards?.tint ?? workingNavbar;
 		cardsTint.disabled = !cards?.tint;
@@ -3288,6 +3514,7 @@ async function doOpenProfileThemeEditor({
 					radius: Number(cardsRadius.value),
 					...(cardsTintAuto.checked ? {} : { tint: cardsTint.value }),
 					...(isGlass && cardsLiquid.checked ? { liquidGlass: true } : {}),
+					...(cardsSnow.checked ? { snowHeaders: true } : {}),
 				}
 			: undefined;
 		refreshPreview();
@@ -3298,7 +3525,13 @@ async function doOpenProfileThemeEditor({
 		cardsOpacity.value = String(opacity);
 		readCardStyle();
 	});
-	for (const input of [cardsEnabled, cardsHover, cardsTintAuto, cardsLiquid])
+	for (const input of [
+		cardsEnabled,
+		cardsHover,
+		cardsTintAuto,
+		cardsLiquid,
+		cardsSnow,
+	])
 		input.addEventListener("change", readCardStyle);
 	for (const input of [cardsTint, cardsOpacity, cardsRadius])
 		input.addEventListener("input", readCardStyle);

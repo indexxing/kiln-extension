@@ -18,6 +18,7 @@ import type { PolyTrack } from "@kiln/schemas";
 import { createDonationLink } from "@/utils/donationLink";
 import { escapeHtml } from "@/utils/escapeHtml";
 import { sendMessage } from "@/utils/messaging";
+import { pageFetch } from "@/utils/pageFetch";
 import metadata from "@/utils/static/metadata.json";
 import { _reviewUpvoteThreshold } from "@/utils/storage";
 import type { CurrencyCode } from "@/utils/types";
@@ -26,15 +27,11 @@ import {
 	condenseTabBar,
 	formatNotificationRelativeTime,
 	getConfig,
-	getFlag,
 	kilnDisclosureBadgeHtml,
 	pullKVCache,
 } from "@/utils/utilities";
 
 const placeID = +window.location.pathname.split("/")[2];
-
-const REQUIRE_ANONYMOUS_REVIEW_TEXT_FLAG =
-	"features.placeReviews.requireAnonymousText";
 
 export async function favoritedPlaces(
 	userId: number,
@@ -1255,7 +1252,7 @@ export function legacyPlaceViewLayout(
 
 	if (isCreator && !accessWarningHtml) {
 		const manageBtn = buttonContainer.querySelector<HTMLElement>("#manage-btn");
-		fetch(`/create/place/${placeID}`)
+		pageFetch(`/create/place/${placeID}`)
 			.then((res) => {
 				if (res.ok && manageBtn) {
 					manageBtn.style.display = "";
@@ -1477,11 +1474,6 @@ export async function detailedPlaceReviews(
 
 	const config = await getConfig();
 	const minReviewPlaytimeMs = config.limits.minReviewPlaytimeMinutes * 60_000;
-	const requireAnonymousText = getFlag(
-		config.flags,
-		REQUIRE_ANONYMOUS_REVIEW_TEXT_FLAG,
-		true,
-	);
 
 	const isVerified = !!(await getApiSession(userId));
 	let upvoteThreshold = await _reviewUpvoteThreshold.getValue();
@@ -2197,7 +2189,7 @@ export async function detailedPlaceReviews(
 				if (isSubmitting || pendingRating === 0) return;
 
 				const body = textarea.value.trim();
-				if (requireAnonymousText && pendingAnonymous && !body) {
+				if (pendingAnonymous && !body) {
 					textarea.classList.add("is-invalid");
 					textarea.focus();
 					showReviewError("Anonymous reviews must include a comment.");

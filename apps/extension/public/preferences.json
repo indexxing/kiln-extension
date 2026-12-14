@@ -43,6 +43,12 @@
 			"icon": "fas fa-puzzle-piece"
 		},
 		{
+			"id": "seasonal",
+			"name": "Seasonal",
+			"description": "Features tied to a time of year, like holidays and yearly recaps.",
+			"icon": "fas fa-snowflake"
+		},
+		{
 			"id": "deprecated",
 			"name": "Deprecated",
 			"description": "Features that are on their way out and will be removed in a future update.",
@@ -1637,17 +1643,6 @@
 			]
 		},
 		{
-			"name": "Outfit Management",
-			"desc": "Adds options to rename and update saved outfits on the avatar page. Updating saves the outfit with the same name, just with the state of your current avatar.",
-			"id": "outfitManagement",
-			"defaultEnabled": true,
-			"tags": [
-				"utility",
-				"expression"
-			],
-			"hide": true
-		},
-		{
 			"name": "Streak Freezes Counter in Navbar",
 			"desc": "Quickly see how many streak freezes you have next to the streak counter in the navbar.",
 			"id": "streakFreezeDisplay",
@@ -1903,6 +1898,12 @@
 				},
 				{
 					"type": "check",
+					"subsetting": "music",
+					"label": "Show Music Playlists",
+					"default": true
+				},
+				{
+					"type": "check",
 					"subsetting": "cards",
 					"label": "Apply Card Styling",
 					"default": true
@@ -2108,6 +2109,20 @@
 			"id": "privateMessaging",
 			"defaultEnabled": false,
 			"requiresSync": true,
+			"config": [
+				{
+					"type": "check",
+					"subsetting": "alwaysExpanded",
+					"label": "Always Open in Expanded View",
+					"default": false
+				},
+				{
+					"type": "audio",
+					"subsetting": "soundAsset",
+					"label": "New Message Sound",
+					"default": 0
+				}
+			],
 			"notes": [
 				{
 					"type": "info",
@@ -2147,7 +2162,7 @@
 		},
 		{
 			"name": "Event Progress Tracker",
-			"desc": "Track your progress through Polytoria's current event right from your homepage. Shows every event item and whether you own it.",
+			"desc": "Track your progress through Polytoria's current event right from your homepage. Shows every event item and whether you own it. During Jollytoria, the event card opens a 12 Days of Jollytoria advent calendar instead.",
 			"id": "eventProgressTracker",
 			"defaultEnabled": true,
 			"config": [
@@ -2297,6 +2312,17 @@
 			]
 		},
 		{
+			"name": "Kiln Recap",
+			"desc": "A look back at your year on Polytoria! Access it from your homepage.",
+			"id": "recap",
+			"defaultEnabled": true,
+			"tags": [
+				"new",
+				"social",
+				"seasonal"
+			]
+		},
+		{
 			"name": "Show update available banners",
 			"desc": "Show a banner on Polytoria when a new version of Kiln is available.",
 			"id": "updateNotices",
@@ -2376,6 +2402,46 @@
 			"defaultEnabled": true,
 			"tags": [
 				"misc",
+				"new"
+			]
+		},
+		{
+			"name": "Include animations in exported avatar models",
+			"desc": "Bundle the full animation set into GLB files exported from the Avatar Sandbox or downloaded from profiles. Viewers that play animations automatically will show them instead of the selected pose.",
+			"id": "glbExportAnimations",
+			"defaultEnabled": false,
+			"tags": [
+				"misc",
+				"new"
+			]
+		},
+		{
+			"name": "Adaptive Winter Theme",
+			"desc": "Adapts the seasonal Polytoria winter theme to a darker look when your system is set to dark mode!",
+			"id": "darkWinter",
+			"defaultEnabled": true,
+			"config": [
+				{
+					"type": "check",
+					"subsetting": "northernLights",
+					"label": "Northern Lights",
+					"default": true
+				}
+			],
+			"tags": [
+				"expression",
+				"new",
+				"seasonal"
+			]
+		},
+		{
+			"name": "2.0 Model Uploader",
+			"desc": "Upload Polytoria 2.0 model files (.ptmd) from the Models creation page. Previously impossible due to the 2.0 creator not supporting publishing models.",
+			"id": "modelUploader",
+			"defaultEnabled": true,
+			"tags": [
+				"utility",
+				"development",
 				"new"
 			]
 		}

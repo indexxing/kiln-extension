@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { pageFetch } from "@/utils/pageFetch";
+
 export async function audioPreviews(showDisclosures: boolean) {
 	const activeAudio: { current: HTMLAudioElement | null } = { current: null };
 
@@ -128,11 +130,9 @@ export function toolboxPageJump() {
 			type: getCategory(),
 		});
 		try {
-			const res = await fetch(`/api/library?${params.toString()}`, {
-				credentials: "same-origin",
-			});
+			const res = await pageFetch(`/api/library?${params.toString()}`);
 			if (!res.ok) return null;
-			return (await res.json()) as LibraryResponse;
+			return JSON.parse(await res.text()) as LibraryResponse;
 		} catch {
 			return null;
 		}

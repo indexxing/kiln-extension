@@ -5,6 +5,7 @@ export const PATH_FEATURES = {
 	"https://polytoria.com/*": [
 		"advancedForumSearch",
 		"commandPalette",
+		"darkWinter",
 		"disableMembershipThemes",
 		"forumMentions",
 		"friendReqNotifActions",
@@ -36,6 +37,7 @@ export const PATH_FEATURES = {
 		"irlBrickPrice",
 		"myFeedPosts",
 		"quickCreatorLaunchBtns",
+		"recap",
 		"reorderableHomepage",
 		"searchFeedPosts"
 	],
@@ -49,6 +51,7 @@ export const PATH_FEATURES = {
 		"irlBrickPrice",
 		"myFeedPosts",
 		"quickCreatorLaunchBtns",
+		"recap",
 		"reorderableHomepage",
 		"searchFeedPosts"
 	],
@@ -59,6 +62,7 @@ export const PATH_FEATURES = {
 		"autoPrivateAssetsOnUpload",
 		"favoredDevelopmentGuild",
 		"modelTreeInspector",
+		"modelUploader",
 		"toolboxPageJump",
 		"v2WorldLabels",
 		"worldEditTime"
@@ -70,6 +74,7 @@ export const PATH_FEATURES = {
 		"autoPrivateAssetsOnUpload",
 		"favoredDevelopmentGuild",
 		"modelTreeInspector",
+		"modelUploader",
 		"toolboxPageJump",
 		"v2WorldLabels",
 		"worldEditTime"
@@ -114,7 +119,8 @@ export const PATH_FEATURES = {
 		"forumMentions",
 		"forumPostPreview",
 		"myPosts",
-		"pronouns"
+		"pronouns",
+		"recap"
 	],
 	"https://polytoria.com/forum/*": [
 		"advancedForumSearch",
@@ -130,7 +136,8 @@ export const PATH_FEATURES = {
 		"forumMentions",
 		"forumPostPreview",
 		"myPosts",
-		"pronouns"
+		"pronouns",
+		"recap"
 	],
 	"https://polytoria.com/forum?*": [
 		"advancedForumSearch",
@@ -146,7 +153,8 @@ export const PATH_FEATURES = {
 		"forumMentions",
 		"forumPostPreview",
 		"myPosts",
-		"pronouns"
+		"pronouns",
+		"recap"
 	],
 	"https://polytoria.com/guilds": [
 		"condensedJoinedGuildsList",
@@ -173,6 +181,7 @@ export const PATH_FEATURES = {
 		"irlBrickPrice",
 		"myFeedPosts",
 		"quickCreatorLaunchBtns",
+		"recap",
 		"reorderableHomepage",
 		"searchFeedPosts"
 	],
@@ -186,6 +195,7 @@ export const PATH_FEATURES = {
 		"irlBrickPrice",
 		"myFeedPosts",
 		"quickCreatorLaunchBtns",
+		"recap",
 		"reorderableHomepage",
 		"searchFeedPosts"
 	],
@@ -202,6 +212,7 @@ export const PATH_FEATURES = {
 		"autoPrivateAssetsOnUpload",
 		"favoredDevelopmentGuild",
 		"modelTreeInspector",
+		"modelUploader",
 		"toolboxPageJump",
 		"v2WorldLabels",
 		"worldEditTime"
@@ -213,6 +224,7 @@ export const PATH_FEATURES = {
 		"autoPrivateAssetsOnUpload",
 		"favoredDevelopmentGuild",
 		"modelTreeInspector",
+		"modelUploader",
 		"toolboxPageJump",
 		"v2WorldLabels",
 		"worldEditTime"
@@ -222,7 +234,6 @@ export const PATH_FEATURES = {
 		"customBodyColorHexCodes",
 		"improvedFriendLists",
 		"irlBrickPrice",
-		"outfitManagement",
 		"securityKeyRenaming"
 	],
 	"https://polytoria.com/places": [

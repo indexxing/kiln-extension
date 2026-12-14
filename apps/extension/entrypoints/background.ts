@@ -29,6 +29,7 @@ import {
 } from "./background/shared";
 
 import "./background/config";
+import "./background/requestLog";
 import "./background/users";
 import "./background/items";
 import "./background/places";
@@ -49,6 +50,7 @@ import "./background/forumSearch";
 import "./background/feedSearch";
 import "./background/search";
 import "./background/addons";
+import "./background/recap";
 import { scheduleAssetApprovalCheck } from "./background/assetApprovals";
 import { logError, purgeOldErrors } from "./background/errors";
 import { scheduleThemeAutoUpdateCheck } from "./background/themeAutoUpdate";

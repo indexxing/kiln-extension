@@ -56,6 +56,7 @@ function profileThemeBody(data: ProfileThemePayload): string {
 		...(data.stickers?.length ? { stickers: data.stickers } : {}),
 		...(data.notes?.length ? { notes: data.notes } : {}),
 		...(data.videos?.length ? { videos: data.videos } : {}),
+		...(data.music?.length ? { music: data.music } : {}),
 		...(data.cardStyle ? { cardStyle: data.cardStyle } : {}),
 		...(data.avatarBackdrop ? { avatarBackdrop: data.avatarBackdrop } : {}),
 		...(data.pointerEffects ? { pointerEffects: data.pointerEffects } : {}),

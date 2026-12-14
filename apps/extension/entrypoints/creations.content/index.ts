@@ -20,6 +20,7 @@ import {
 	_showKilnDisclosures,
 	preferences,
 } from "@/utils/storage";
+import { getConfig, getFlag } from "@/utils/utilities";
 import * as addons from "./addons";
 import * as discovery from "./discovery";
 import * as models from "./models";
@@ -78,6 +79,21 @@ export default defineContentScript({
 						);
 					}
 				} else {
+					if (
+						values.enabled.includes("modelUploader") &&
+						window.location.pathname.replace(/\/$/, "") === "/create/model"
+					) {
+						getConfig().then((config) => {
+							if (
+								!getFlag(config?.flags, "features.modelUploader.enabled", true)
+							)
+								return;
+							runFeature("modelUploader", () =>
+								models.modelUploader(showDisclosures),
+							);
+						});
+					}
+
 					if (
 						values.enabled.includes("addonLibrary") &&
 						window.location.pathname.startsWith("/create/addon")
@@ -151,6 +167,9 @@ export default defineContentScript({
 									false,
 								showDisclosures,
 							),
+						);
+						runFeature("autoPrivateAssetsOnUpload", () =>
+							uploads.privatizePendingUpload(),
 						);
 					}
 				}

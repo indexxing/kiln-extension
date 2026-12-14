@@ -130,9 +130,10 @@ function removeBackgroundMusicWidget() {
 
 function createBackgroundMusicWidget(audio: HTMLAudioElement) {
 	removeBackgroundMusicWidget();
-	const button = document.createElement("button");
+	const button = document.createElement("div");
 	button.id = BG_MUSIC_WIDGET_ID;
-	button.type = "button";
+	button.setAttribute("role", "button");
+	button.tabIndex = 0;
 	Object.assign(button.style, {
 		position: "fixed",
 		left: "16px",
@@ -148,18 +149,55 @@ function createBackgroundMusicWidget(audio: HTMLAudioElement) {
 		color: "#fff",
 		fontSize: "13px",
 		cursor: "pointer",
+		userSelect: "none",
 		backdropFilter: "blur(6px)",
 		boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
 	});
+	const icon = document.createElement("i");
+	const label = document.createElement("span");
+	const skip = (icon: string, title: string, seconds: number) => {
+		const control = document.createElement("button");
+		control.type = "button";
+		control.title = title;
+		control.setAttribute("aria-label", title);
+		control.innerHTML = `<i class="fa-solid ${icon}"></i>`;
+		Object.assign(control.style, {
+			background: "none",
+			border: "none",
+			padding: "0",
+			color: "inherit",
+			cursor: "pointer",
+		});
+		control.addEventListener("click", (e) => {
+			e.stopPropagation();
+			audio.currentTime = Math.max(0, audio.currentTime + seconds);
+		});
+		return control;
+	};
+	button.append(
+		icon,
+		label,
+		skip("fa-backward-step", "Skip backward", -10),
+		skip("fa-forward-step", "Skip forward", 10),
+	);
 	const render = () => {
 		const playing = !audio.paused;
-		button.innerHTML = `<i class="fa-solid ${playing ? "fa-pause" : "fa-play"}"></i><span>${playing ? "Pause music" : "Play music"}</span>`;
-		button.setAttribute("aria-label", playing ? "Pause music" : "Play music");
+		icon.className = `fa-solid ${playing ? "fa-pause" : "fa-play"}`;
+		label.textContent = playing ? "Pause music" : "Play music";
+		button.setAttribute("aria-label", label.textContent);
+	};
+	const toggle = () => {
+		if (audio.paused) audio.play().catch(() => {});
+		else audio.pause();
 	};
 	button.addEventListener("click", (e) => {
 		e.stopPropagation();
-		if (audio.paused) audio.play().catch(() => {});
-		else audio.pause();
+		toggle();
+	});
+	button.addEventListener("keydown", (e) => {
+		if (e.target !== button || (e.key !== " " && e.key !== "Enter")) return;
+		e.preventDefault();
+		toggle();
 	});
 	audio.addEventListener("play", render);
 	audio.addEventListener("pause", render);

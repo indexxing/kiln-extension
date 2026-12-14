@@ -18,6 +18,7 @@ import sadFace from "@/assets/sad-face.webp";
 import pageContent from "@/public/avatar-sandbox.html?raw";
 import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
 import retroItemsData from "@/utils/static/retroItems.json";
+import { _glbExportAnimations } from "@/utils/storage";
 import type {
 	AccessoryTransform,
 	AvatarIFrameState,
@@ -28,7 +29,10 @@ import {
 	createModal,
 	getUserDetails,
 } from "@/utils/utilities";
+import { avatarFigureSvg, bodyColorPickerSvg } from "./avatarFigure";
+import { AVATAR_POSES } from "./avatarPoses";
 import { AvatarRenderer } from "./avatarRenderer";
+import { creatorAutocomplete } from "./creatorAutocomplete";
 
 interface CreatorInfo {
 	name: string;
@@ -60,6 +64,7 @@ interface StoreApiItem {
 	createdAt?: string;
 	sales?: number;
 	id: number;
+	priceInStuds?: number | null;
 	path?: string;
 	description?: string;
 	tags?: string[];
@@ -302,6 +307,7 @@ export function avatarSandbox(
 	let pageCount = 1;
 	let loadItemsRequestId = 0;
 	let search = "";
+	let creatorName = "";
 	let sort = "createdAt";
 	let order = "desc";
 	const showOffsale = true;
@@ -322,9 +328,18 @@ export function avatarSandbox(
 	>();
 
 	container.innerHTML = pageContent;
+	document.getElementById("body-parts")!.innerHTML = bodyColorPickerSvg(avatar);
 	sendMessage("registerBootstrapElements");
 	const viewCanvas = document.getElementById("viewCanvas") as HTMLCanvasElement;
 	const renderer = new AvatarRenderer(viewCanvas);
+	const poseSelect = document.getElementById(
+		"pose-select",
+	) as HTMLSelectElement;
+	for (const [id, pose] of Object.entries(AVATAR_POSES))
+		poseSelect.add(new Option(pose.name, id));
+	poseSelect.addEventListener("change", () =>
+		renderer.setPose(poseSelect.value || null),
+	);
 
 	const bodyColorsModal = createModal();
 	const colorSwatches = [
@@ -704,6 +719,11 @@ export function avatarSandbox(
 	(
 		Array.from(document.getElementsByClassName("bodypart")) as HTMLElement[]
 	).forEach((part) => {
+		part.addEventListener("keydown", (e) => {
+			if (e.key !== "Enter" && e.key !== " ") return;
+			e.preventDefault();
+			part.dispatchEvent(new MouseEvent("click"));
+		});
 		part.addEventListener("click", () => {
 			selectedBodyPart = part.id;
 			bodyColorTargetLabel.innerText = formatBodyPartName(selectedBodyPart);
@@ -728,9 +748,21 @@ export function avatarSandbox(
 		});
 	});
 
+	const creatorSearch = document.getElementById(
+		"creator-search",
+	) as HTMLInputElement;
+
+	creatorAutocomplete(creatorSearch, (username) => {
+		if (username === creatorName) return;
+		creatorName = username;
+		page = 1;
+		loadItems();
+	});
+
 	const itemSearch = document.getElementById("search-btn") as HTMLButtonElement;
 	itemSearch.addEventListener("click", () => {
 		search = (itemSearch.previousElementSibling as HTMLInputElement).value;
+		creatorName = creatorSearch.value.trim();
 		page = 1;
 		loadItems();
 	});
@@ -847,7 +879,9 @@ export function avatarSandbox(
 			icon.className = "fa-duotone fa-spinner fa-spin";
 
 			try {
-				const glb = await renderer.exportGLB();
+				const glb = await renderer.exportGLB(
+					await _glbExportAnimations.getValue(),
+				);
 				const download = document.createElement("a");
 				download.href = URL.createObjectURL(
 					new Blob([glb], { type: "model/gltf-binary" }),
@@ -1216,40 +1250,100 @@ export function avatarSandbox(
 		updateAvatar();
 	}
 
+	function activeCreator(): string {
+		return tabSelected === "clothing" ? creatorName : "";
+	}
+
+	function syncCreatorFilter(): void {
+		document
+			.getElementById("creator-filter")!
+			.classList.toggle("d-none", tabSelected !== "clothing");
+
+		const sortSelect = document.getElementById(
+			"item-sort",
+		) as HTMLSelectElement;
+		sortSelect.querySelector<HTMLOptionElement>(
+			'option[value="name"]',
+		)!.disabled = activeCreator() !== "";
+		if (activeCreator() && sort === "name") {
+			sort = "createdAt";
+			sortSelect.value = sort;
+		}
+	}
+
+	async function fetchStorePage(
+		apiPage: number,
+	): Promise<StoreApiResponse | null> {
+		const creator = activeCreator();
+		if (!creator) {
+			const result = await sendMessage("getStore", {
+				order,
+				sort,
+				showOffsale,
+				types: [tabSelected],
+				search,
+				page: apiPage,
+				limit: 100,
+			});
+			if (!result.ok) return null;
+			return result.data as unknown as StoreApiResponse;
+		}
+
+		const result = await sendMessage("getStoreListing", {
+			types: [tabSelected],
+			accessoryTypes: [],
+			page: apiPage,
+			search,
+			sort,
+			order,
+			showOffsale,
+			collectiblesOnly: false,
+			minPrice: null,
+			maxPrice: null,
+			creatorName: creator,
+		});
+		if (!result.ok) return null;
+
+		return {
+			assets: result.data.data.map((item) => ({
+				id: item.id,
+				type: item.type,
+				accessoryType: item.accessoryType,
+				name: item.name,
+				thumbnail: item.thumbnailUrl,
+				creator: {
+					name: item.creatorName,
+					id: Number(/\d+/.exec(item.creatorUrl)?.[0] ?? 0),
+				},
+				price: item.displayPrice,
+				priceInStuds: item.priceInStuds,
+				isLimited: item.isLimited,
+				createdAt: item.recentlyUploaded ? new Date().toISOString() : undefined,
+			})),
+			pages: result.data.meta.lastPage,
+		};
+	}
+
 	async function loadItems(): Promise<void> {
 		const requestId = ++loadItemsRequestId;
+		syncCreatorFilter();
 		document.getElementById("inventory")!.innerHTML = "";
 
-		const isRetro = tabSelected === "retro";
-		for (const filter of Array.from(
-			document.getElementsByClassName("retro-items-disable"),
-		) as HTMLInputElement[]) {
-			filter.disabled = isRetro;
-			filter.classList.toggle("unavailable", isRetro);
-		}
+		document
+			.getElementById("search-filters")!
+			.classList.toggle("d-none", ["retro", "outfit"].includes(tabSelected));
 
 		let items: StoreApiResponse;
 
 		if (!["retro", "outfit"].includes(tabSelected)) {
-			const FETCH_LIMIT = 100;
 			const DISPLAY_SIZE = 12;
-			const cacheKey = `${tabSelected}|${search}|${sort}|${order}`;
+			const cacheKey = `${tabSelected}|${search}|${sort}|${order}|${activeCreator()}`;
 			let cache = storeCache.get(cacheKey);
 
 			if (!cache) {
-				const result = await sendMessage("getStore", {
-					order,
-					sort,
-					showOffsale,
-					types: [tabSelected],
-					search,
-					page: 1,
-					limit: FETCH_LIMIT,
-				});
-				if (!result.ok) return;
+				const data = await fetchStorePage(1);
+				if (!data) return;
 				if (requestId !== loadItemsRequestId) return;
-				//@ts-expect-error: To-fix
-				const data: StoreApiResponse = result.data;
 				cache = {
 					items: data.assets ?? [],
 					nextApiPage: 2,
@@ -1265,19 +1359,9 @@ export function avatarSandbox(
 				page >= cachedDisplayPages &&
 				cache.nextApiPage <= cache.totalApiPages
 			) {
-				const result = await sendMessage("getStore", {
-					order,
-					sort,
-					showOffsale,
-					types: [tabSelected],
-					search,
-					page: cache.nextApiPage,
-					limit: FETCH_LIMIT,
-				});
-				if (!result.ok) break;
+				const data = await fetchStorePage(cache.nextApiPage);
+				if (!data) break;
 				if (requestId !== loadItemsRequestId) return;
-				//@ts-expect-error: To-fix
-				const data: StoreApiResponse = result.data;
 				cache.items.push(...(data.assets ?? []));
 				cache.nextApiPage++;
 				cache.totalApiPages = data.pages;
@@ -1369,7 +1453,11 @@ export function avatarSandbox(
 
 			if (tabSelected !== "outfit") {
 				(items.assets as StoreApiItem[]).forEach((item) => {
-					if (tabSelected !== "retro" && item.price === null) {
+					if (
+						tabSelected !== "retro" &&
+						item.price === null &&
+						item.priceInStuds == null
+					) {
 						(item as unknown as { price: false }).price = false;
 					}
 
@@ -1390,7 +1478,7 @@ export function avatarSandbox(
     <h6 class="text-truncate mb-0">${escapeHtml(item.name)}</h6>
   </a>
   <small class="text-muted d-block text-truncate">${formatTypeDisplay(item as unknown as CachedItem)}</small>
-  <small style="font-size: 0.8rem;" class="d-block text-truncate mb-2 ${formatPrice(item.price as number | null | false)}
+  <small style="font-size: 0.8rem;" class="d-block text-truncate mb-2 ${formatPrice(item.price as number | null | false, item.priceInStuds)}
 </div>`;
 					inventory.appendChild(itemColumn);
 
@@ -1426,23 +1514,13 @@ export function avatarSandbox(
 				});
 			} else {
 				(items.assets as unknown as AvatarSandboxOutfit[]).forEach((outfit) => {
-					const colorBtn = (color: string, padding: string) =>
-						`<button style="border:0;border-radius:5px;cursor:default;background-color:${color};padding:${padding};"></button>`;
-
 					const itemColumn = document.createElement("div");
 					itemColumn.classList.value = "col-auto";
 					itemColumn.innerHTML = `
 <div style="max-width: 150px;">
   <div class="card mb-2">
     <div class="p-2 text-center">
-      <div class="mb-1">${colorBtn(outfit.data.headColor, "15px")}</div>
-      <div class="mb-1">
-        ${colorBtn(outfit.data.leftArmColor, "10px 10px 20px")}
-        ${colorBtn(outfit.data.torsoColor, "20px")}
-        ${colorBtn(outfit.data.rightArmColor, "10px 10px 20px")}
-      </div>
-      ${colorBtn(outfit.data.leftLegColor, "10px 10px 20px")}
-      ${colorBtn(outfit.data.rightLegColor, "10px 10px 20px")}
+      ${avatarFigureSvg(outfit.data)}
     </div>
   </div>
   <h6 class="text-truncate mb-0 text-reset text-center mb-2">${escapeHtml(outfit.name)}</h6>
@@ -1531,7 +1609,68 @@ export function avatarSandbox(
 		}
 	}
 
+	function moveClothing(from: number, to: number): void {
+		const clothing = avatar.clothing;
+		if (!clothing || from === to) return;
+		if (from < 0 || from >= clothing.length) return;
+		if (to < 0 || to >= clothing.length) return;
+		const [moved] = clothing.splice(from, 1);
+		clothing.splice(to, 0, moved);
+		loadWearing();
+		updateAvatar();
+	}
+
+	function loadClothingLayers(): void {
+		const clothing = avatar.clothing ?? [];
+		const list = document.getElementById("clothing-layers-list")!;
+		list.innerHTML = "";
+		document
+			.getElementById("clothing-layers")!
+			.classList.toggle("d-none", clothing.length < 2);
+		if (clothing.length < 2) return;
+
+		for (let index = clothing.length - 1; index >= 0; index--) {
+			const cached = itemCache[clothing[index].toString()];
+			const name = cached?.name ?? "Custom clothing";
+
+			const row = document.createElement("li");
+			row.className =
+				"list-group-item d-flex align-items-center gap-1 px-2 py-1";
+			row.draggable = true;
+			row.style.cursor = "grab";
+			row.innerHTML = `
+<i class="fa-solid fa-grip-vertical text-muted"></i>
+${cached ? `<img src="${escapeHtml(safeHttpUrl(cached.thumbnail))}" width="24" height="24" class="rounded" draggable="false" alt="">` : ""}
+<span class="text-truncate flex-grow-1 text-start small">${escapeHtml(name)}</span>
+<button type="button" class="btn btn-sm btn-outline-secondary px-1 py-0 kiln-layer-up" aria-label="Move up" ${index === clothing.length - 1 ? "disabled" : ""}><i class="fas fa-arrow-up"></i></button>
+<button type="button" class="btn btn-sm btn-outline-secondary px-1 py-0 kiln-layer-down" aria-label="Move down" ${index === 0 ? "disabled" : ""}><i class="fas fa-arrow-down"></i></button>`;
+
+			row
+				.querySelector(".kiln-layer-up")!
+				.addEventListener("click", () => moveClothing(index, index + 1));
+			row
+				.querySelector(".kiln-layer-down")!
+				.addEventListener("click", () => moveClothing(index, index - 1));
+			row.addEventListener("dragstart", (e) => {
+				e.dataTransfer?.setData("text/x-kiln-layer", String(index));
+			});
+			row.addEventListener("dragover", (e) => {
+				if (e.dataTransfer?.types.includes("text/x-kiln-layer"))
+					e.preventDefault();
+			});
+			row.addEventListener("drop", (e) => {
+				const from = e.dataTransfer?.getData("text/x-kiln-layer");
+				if (!from) return;
+				e.preventDefault();
+				moveClothing(Number(from), index);
+			});
+
+			list.appendChild(row);
+		}
+	}
+
 	function loadWearing(): void {
+		loadClothingLayers();
 		document.getElementById("wearing")!.innerHTML = "";
 
 		[
@@ -1634,7 +1773,7 @@ export function avatarSandbox(
 
 		Object.entries(bodyColorMap).forEach(([elementId, color]) => {
 			const el = document.getElementById(elementId);
-			if (el) el.style.backgroundColor = color;
+			el?.setAttribute("fill", color);
 		});
 	}
 
@@ -1682,7 +1821,12 @@ export function avatarSandbox(
 		return map[type] ?? type;
 	}
 
-	function formatPrice(price: number | null | false | string): string {
+	function formatPrice(
+		price: number | null | false | string,
+		studs?: number | null,
+	): string {
+		if (price === null && studs != null)
+			return `text-studs"><i class="fa-sharp-duotone fa-regular fa-circle-dot me-1"></i> ${Number(studs)}</small>`;
 		if (price === 0) return 'text-primary fw-bold">Free</small>';
 		if (price === false) return 'text-muted fw-bold">Offsale</small>';
 		if (price === null || price === "???") return 'text-muted">???</small>';
@@ -1715,103 +1859,4 @@ export function avatarSandbox(
 		}
 		return `by <a class="text-muted" href="/u/${item.creator!.name}">${item.creator!.name}</a>`;
 	}
-}
-
-export function outfitManagement(showDisclosures: boolean) {
-	const outfitsTab = document.getElementById("outfits-tab");
-	if (!outfitsTab) return;
-
-	const _outfitsTab: HTMLElement = outfitsTab;
-
-	function processOutfitCards() {
-		if (!_outfitsTab.classList.contains("active")) return;
-
-		const wardrobeAssets = document.getElementById("wardrobe-assets");
-		if (!wardrobeAssets) return;
-
-		const cards =
-			wardrobeAssets.querySelectorAll<HTMLElement>("div.col-auto.mb-3");
-
-		cards.forEach((card) => {
-			if (card.querySelector(".kiln-outfit-dropdown")) return;
-
-			const deleteBtn = card.querySelector<HTMLElement>(
-				'[onclick^="deleteOutfit("]',
-			);
-			if (!deleteBtn) return;
-
-			const match = deleteBtn
-				.getAttribute("onclick")
-				?.match(/deleteOutfit\((\d+)\)/);
-			if (!match) return;
-			const outfitId = parseInt(match[1], 10);
-
-			const nameEl = card.querySelector("h6.text-truncate");
-			if (!nameEl) return;
-			const outfitName = nameEl.textContent?.trim() ?? "";
-
-			const imageCard = card.querySelector<HTMLElement>(".card.mb-2 .p-2");
-			if (!imageCard) return;
-			imageCard.style.position = "relative";
-
-			imageCard.innerHTML += `
-<div class="btn-group position-absolute" style="bottom: 4px; right: 4px; z-index: 1;">
-  <button type="button" class="btn btn-sm btn-secondary dropdown-toggle kiln-outfit-dropdown" data-bs-toggle="dropdown" aria-expanded="false" style="line-height: 1; padding: 2px 6px; font-size: 0.75rem;">
-    ...
-  </button>
-  <ul class="dropdown-menu dropdown-menu-end" style="min-width: 100px;">
-    <li><a class="dropdown-item text-secondary kiln-outfit-rename disabled" href="#"><i class="fa-solid fa-signature"></i> Rename (UNAVAILABLE)</a></li>
-    <li><a class="dropdown-item text-warning kiln-outfit-update" href="#"><i class="fa-solid fa-upload"></i> Update</a></li>
-  </ul>
-</div>`;
-
-			applyKilnDisclosureTitle(
-				imageCard.querySelector<HTMLElement>(".kiln-outfit-dropdown")!,
-				showDisclosures,
-				"Kiln outfit actions",
-			);
-
-			imageCard
-				.querySelector<HTMLElement>(".kiln-outfit-rename")!
-				.addEventListener("click", (e) => {
-					e.preventDefault();
-				});
-
-			imageCard
-				.querySelector<HTMLElement>(".kiln-outfit-update")!
-				.addEventListener("click", async (e) => {
-					e.preventDefault();
-					const result = await sendMessage("updateOutfit", {
-						id: outfitId,
-						name: outfitName,
-					});
-					if (result.ok) {
-						window.location.reload();
-					}
-				});
-		});
-
-		sendMessage("registerBootstrapElements");
-	}
-
-	const tabObserver = new MutationObserver(() => {
-		if (_outfitsTab.classList.contains("active")) {
-			processOutfitCards();
-		}
-	});
-	tabObserver.observe(_outfitsTab, {
-		attributes: true,
-		attributeFilter: ["class"],
-	});
-
-	const wardrobeAssets = document.getElementById("wardrobe-assets");
-	if (wardrobeAssets?.parentElement) {
-		const contentObserver = new MutationObserver(() => processOutfitCards());
-		contentObserver.observe(wardrobeAssets, {
-			childList: true,
-			subtree: false,
-		});
-	}
-
-	processOutfitCards();
 }

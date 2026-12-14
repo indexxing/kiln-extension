@@ -28,6 +28,7 @@
 		"db:faker": "bun run --filter @kiln/api db:faker",
 		"deploy:api": "bun run --filter @kiln/api deploy:api",
 		"deploy:extension": "bun run --filter @kiln/extension deploy:extension",
+		"deploy:website": "bun run --cwd apps/website deploy",
 		"check": "biome check --write ."
 	},
 	"devDependencies": {

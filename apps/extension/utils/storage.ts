@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { WxtStorageItem } from "wxt/storage";
+import type { RequestLogData } from "@/utils/requestLog";
 import preferencesList from "../public/preferences.json";
 import type { FeatureId } from "./featureIds.generated";
 import { sendMessage } from "./messaging";
@@ -277,6 +278,12 @@ export const _dismissedSideProjectPromos = storage.defineItem<string[]>(
 	},
 );
 
+export const _jollytoriaOpenedDoors = storage.defineItem<
+	Record<string, number[]>
+>("local:jollytoriaOpenedDoors", {
+	fallback: {},
+});
+
 export const _viewedForumThreads = storage.defineItem<number[]>(
 	"local:viewedForumThreads",
 	{
@@ -302,6 +309,22 @@ export const _kilnNotifications = storage.defineItem<
 	fallback: {},
 	version: 1,
 });
+
+export const _requestLogEnabled = storage.defineItem<boolean>(
+	"local:requestLogEnabled",
+	{
+		fallback: false,
+		version: 1,
+	},
+);
+
+export const _requestLog = storage.defineItem<RequestLogData>(
+	"local:requestLog",
+	{
+		fallback: { visits: [], unattributed: { since: 0, net: {}, cached: {} } },
+		version: 1,
+	},
+);
 
 export const _forumMentionChecks = storage.defineItem<
 	Record<number, { since: string; checkedAt: number }>
@@ -558,6 +581,7 @@ preferences.setValue = async function (value) {
 export const cache = storage.defineItem<CacheInterface>("local:cache", {
 	fallback: {
 		remoteConfig: null as Record<string, any> | null,
+		jollytoria: null as Record<string, any> | null,
 		favoritedPlaces: {},
 		bestFriends: {},
 		inventory: {},
@@ -577,6 +601,7 @@ export const cache = storage.defineItem<CacheInterface>("local:cache", {
 	migrations: {
 		2: () => ({
 			remoteConfig: null,
+			jollytoria: null,
 			favoritedPlaces: {},
 			bestFriends: {},
 			inventory: {},
@@ -656,6 +681,13 @@ export const _messagingUiState = storage.defineItem<
 	version: 1,
 });
 
+export const _messageSoundMarks = storage.defineItem<
+	Record<number, { direct: number; group: number }>
+>("local:messageSoundMarks", {
+	fallback: {},
+	version: 1,
+});
+
 export const _reportedOutfits = storage.defineItem<
 	Record<number, { signature: string; checkedAt: number; uploadedAt: number }>
 >("local:reportedOutfits", {
@@ -699,6 +731,14 @@ export const _kilnUpdatesCategory = storage.defineItem<boolean>(
 	"local:kilnUpdatesCategory",
 	{
 		fallback: true,
+		version: 1,
+	},
+);
+
+export const _glbExportAnimations = storage.defineItem<boolean>(
+	"local:glbExportAnimations",
+	{
+		fallback: false,
 		version: 1,
 	},
 );

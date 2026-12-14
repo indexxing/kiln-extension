@@ -17,6 +17,7 @@
 import { Donation, Extension, Polytoria, Pronouns } from "@kiln/schemas";
 import z from "zod";
 import { onMessage } from "@/utils/messaging";
+import fallbackConfig from "@/utils/static/fallbackConfig.json";
 import {
 	expireKVCache,
 	getFlag,
@@ -110,14 +111,57 @@ onMessage("getEventItems", ({ data: eventId }) =>
 	}),
 );
 
+onMessage("getJollytoria", () =>
+	handle(async () => {
+		const config = await withApi("kiln_api", "extension");
+		return pullCache(
+			"jollytoria",
+			async () =>
+				(
+					await safeFetch(
+						`${config.resolvedUrls.extension}jollytoria`,
+						Extension.JollytoriaApi,
+					)
+				).data,
+			5 * 60 * 1000,
+			false,
+		);
+	}),
+);
+
 onMessage("getEventProgress", ({ data: userId }) =>
 	handle(async () => {
-		const config = await withApi("public_api", "public");
-		return safeFetch(
-			`${config.resolvedUrls.public}events/items/${userId}`,
-			Polytoria.EventItemsApiSchema,
-			{ headers: { "User-Agent": "UnityPlayer/" } },
+		const config = await withApi("kiln_api", "extension");
+		const { slug } = config.currentEvent ?? fallbackConfig.currentEvent;
+		const events = await safeFetch(
+			`${config.resolvedUrls.extension}events`,
+			Extension.EventsListApi,
 		);
+		const event = events.data.find((entry) => entry.slug === slug);
+		if (!event) return [];
+
+		const publicConfig = await withApi("public_api", "public");
+		const [items, { inventory }] = await Promise.all([
+			safeFetch(
+				`${config.resolvedUrls.extension}events/${event.id}/items`,
+				Extension.EventItemsApi,
+			),
+			safeFetch(
+				`${publicConfig.resolvedUrls.public}users/${userId}/inventory?limit=100&page=1`,
+				Polytoria.InventoryApiSchema,
+			),
+		]);
+		const owned = new Set(inventory.map((entry) => entry.asset.id));
+
+		return items.data.map((item) => ({
+			assetID: item.id,
+			asset: {
+				name: item.name,
+				description: "",
+				thumbnailUrl: item.thumbnailUrl,
+			},
+			isOwned: owned.has(item.id),
+		}));
 	}),
 );
 

@@ -19,6 +19,13 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 import type { AccessoryTransform, AvatarIFrameState } from "@/utils/types";
+import {
+	AVATAR_POSES,
+	applyPose,
+	captureRig,
+	type Rig,
+	resetRig,
+} from "./avatarPoses";
 
 const BODY_GLB = "https://cdn.polytoria.com/static/Pauly-DS-yCzTt.glb";
 const RETRO_HAT_Y_OFFSET = 1.5;
@@ -189,6 +196,9 @@ export class AvatarRenderer {
 	private avatarGroup: THREE.Group | null = null;
 	private mixer: THREE.AnimationMixer | null = null;
 	private clips: THREE.AnimationClip[] = [];
+	private rig: Rig = new Map();
+	private defaultAnimation = "Idle";
+	private pose: string | null = null;
 	private clock = new THREE.Clock();
 	private hasLoaded = false;
 	private animId: number | null = null;
@@ -350,17 +360,12 @@ export class AvatarRenderer {
 			if (!isCurrent()) return;
 		}
 
-		const clothingImages: HTMLImageElement[] = [];
-		if (clothingUrls.length) {
+		const clothingImages = (
 			await Promise.all(
-				clothingUrls.map(async (url) => {
-					try {
-						clothingImages.push(await loadImage(url));
-					} catch {}
-				}),
-			);
-			if (!isCurrent()) return;
-		}
+				clothingUrls.map((url) => loadImage(url).catch(() => null)),
+			)
+		).filter((img) => img !== null);
+		if (!isCurrent()) return;
 
 		const faceTexture = faceUrl
 			? await buildFaceTexture(avatar.headColor, faceUrl)
@@ -498,7 +503,9 @@ export class AvatarRenderer {
 			} catch {}
 		}
 
-		const headBone = activeBodyScene.getObjectByName("Head") ?? null;
+		const rig = captureRig(activeBodyScene);
+		const headBone =
+			rig.get("Head")?.bone ?? activeBodyScene.getObjectByName("Head") ?? null;
 
 		let rightHandBone: THREE.Object3D | null = null;
 		activeBodyScene.traverse((obj) => {
@@ -518,6 +525,7 @@ export class AvatarRenderer {
 			}
 		>();
 		const localAccessoryPivot = new Map<string, THREE.Vector3>();
+		let toolScene: THREE.Object3D | null = null;
 
 		await Promise.all(
 			[...accUrls, ...(toolUrl ? [toolUrl] : [])].map(async (url) => {
@@ -530,7 +538,7 @@ export class AvatarRenderer {
 					if (url.includes("poly-upd-archival.pages.dev"))
 						gltf.scene.position.y += RETRO_HAT_Y_OFFSET;
 					if (url === toolUrl) {
-						(rightHandBone ?? activeBodyScene).attach(gltf.scene);
+						toolScene = gltf.scene;
 					} else {
 						(headBone ?? activeBodyScene).attach(gltf.scene);
 						localAccessoryObjects.set(url, gltf.scene);
@@ -546,18 +554,28 @@ export class AvatarRenderer {
 		);
 
 		if (!isCurrent()) {
+			if (toolScene) this.disposeObject(toolScene);
 			this.disposeObject(group);
 			return;
+		}
+
+		if (toolScene) {
+			localMixer?.update(0);
+			group.updateMatrixWorld(true);
+			(rightHandBone ?? activeBodyScene).attach(toolScene);
 		}
 
 		this.clearAvatar();
 		this.mixer = localMixer;
 		this.clips = localClips;
+		this.rig = rig;
+		this.defaultAnimation = animName;
 		this.accessoryObjects = localAccessoryObjects;
 		this.accessoryBase = localAccessoryBase;
 		this.accessoryPivot = localAccessoryPivot;
 		this.avatarGroup = group;
 		this.scene.add(group);
+		if (this.pose) this.setPose(this.pose);
 
 		for (const [url, transform] of Object.entries(
 			avatar.itemTransforms ?? {},
@@ -582,18 +600,25 @@ export class AvatarRenderer {
 		}
 	}
 
-	async exportGLB(includeAnimations = true): Promise<ArrayBuffer> {
+	async exportGLB(includeAnimations = false): Promise<ArrayBuffer> {
 		if (!this.avatarGroup) throw new Error("No avatar loaded");
 		const { GLTFExporter } = await import(
 			"three/addons/exporters/GLTFExporter.js"
 		);
 		const exporter = new GLTFExporter();
+		const animations = includeAnimations
+			? [...this.clips].sort(
+					(a, b) =>
+						Number(b.name === this.defaultAnimation) -
+						Number(a.name === this.defaultAnimation),
+				)
+			: [];
 		const raw = await new Promise<ArrayBuffer>((resolve, reject) => {
 			exporter.parse(
 				this.avatarGroup!,
 				(result) => resolve(result as ArrayBuffer),
 				reject,
-				{ binary: true, animations: includeAnimations ? this.clips : [] },
+				{ binary: true, trs: true, animations },
 			);
 		});
 		return patchGLBNodeNames(raw, this.nameRestoreMap);
@@ -631,6 +656,18 @@ export class AvatarRenderer {
 			.add(new THREE.Vector3(...transform.position))
 			.add(pivotAtBase)
 			.sub(pivotAtFinal);
+	}
+
+	setPose(id: string | null): void {
+		const pose = id ? AVATAR_POSES[id] : undefined;
+		this.pose = pose ? id : null;
+		this.mixer?.stopAllAction();
+		if (pose) {
+			applyPose(this.rig, pose);
+			return;
+		}
+		resetRig(this.rig);
+		this.playAnimation(this.defaultAnimation);
 	}
 
 	playAnimation(name: string): void {

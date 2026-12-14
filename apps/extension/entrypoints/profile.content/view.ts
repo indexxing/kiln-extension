@@ -33,7 +33,12 @@ import {
 	clearProfileExtras,
 	extrasFromTheme,
 } from "@/utils/profileThemeExtras";
-import { _savedThemes, _userNotes, preferences } from "@/utils/storage";
+import {
+	_glbExportAnimations,
+	_savedThemes,
+	_userNotes,
+	preferences,
+} from "@/utils/storage";
 import {
 	applyKilnTheme,
 	simplifyThemeColors,
@@ -1773,7 +1778,7 @@ export async function avatarMeshDownloader(userId: number) {
 			items: assets.filter((a) => a.type === "hat").map((a) => a.path),
 		});
 
-		const glb = await renderer.exportGLB(false);
+		const glb = await renderer.exportGLB(await _glbExportAnimations.getValue());
 		renderer.dispose();
 
 		const a = Object.assign(document.createElement("a"), {
@@ -1901,6 +1906,7 @@ export type ProfileThemePreferences = {
 	stickers?: boolean;
 	notes?: boolean;
 	videos?: boolean;
+	music?: boolean;
 	cards?: boolean;
 	backdrop?: boolean;
 };
@@ -2017,6 +2023,7 @@ function simplifyProfileTheme(theme: PublicProfileTheme): PublicProfileTheme {
 		stickers: undefined,
 		notes: undefined,
 		videos: undefined,
+		music: undefined,
 		avatarBackdrop: undefined,
 		usernameStyle: theme.usernameStyle?.animated
 			? { ...theme.usernameStyle, animated: false }
@@ -2049,6 +2056,7 @@ function withThemePreferences(
 		stickers: prefs.stickers === false ? undefined : theme.stickers,
 		notes: prefs.notes === false ? undefined : theme.notes,
 		videos: prefs.videos === false ? undefined : theme.videos,
+		music: prefs.music === false ? undefined : theme.music,
 		cardStyle: prefs.cards === false ? undefined : theme.cardStyle,
 		avatarBackdrop: prefs.backdrop === false ? undefined : theme.avatarBackdrop,
 	};

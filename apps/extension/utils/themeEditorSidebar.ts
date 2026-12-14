@@ -50,14 +50,23 @@ import {
 	themeShareUrl,
 } from "@/utils/themeEditorShared";
 import type { EffectType, ThemeEffect } from "@/utils/types";
-import { getConfig, getUserDetails } from "@/utils/utilities";
+import { getConfig, getFlag, getUserDetails } from "@/utils/utilities";
 import { createVisualCssEditor } from "@/utils/visualCssEditor";
 import {
 	AMBIENT_TYPES,
 	type Ambient,
 	type AmbientType,
 	CARD_PRESET_OPACITY,
+	CHRISTMAS_AMBIENT_TYPES,
+	CHRISTMAS_POINTER_CLICKS,
+	CHRISTMAS_POINTER_TRAILS,
 	type CardStyle,
+	HANUKKAH_AMBIENT_TYPES,
+	HANUKKAH_POINTER_CLICKS,
+	HANUKKAH_POINTER_TRAILS,
+	NEW_YEARS_AMBIENT_TYPES,
+	NEW_YEARS_POINTER_CLICKS,
+	NEW_YEARS_POINTER_TRAILS,
 	NO_POINTER_EFFECTS_ATTR,
 	type PointerEffects,
 } from "@/utils/visualEffects";
@@ -95,6 +104,50 @@ export function restoreThemeEditorIfNeeded(): void {
 
 let sidebarOpenPromise: Promise<void> | null = null;
 
+interface SeasonalEffectGroup {
+	label: string;
+	flag: string;
+	ambient: { key: string; label: string }[];
+	clicks: { key: string; label: string }[];
+	trails: { key: string; label: string }[];
+}
+
+const SEASONAL_EFFECT_GROUPS: SeasonalEffectGroup[] = [
+	{
+		label: "Christmas",
+		flag: "features.customProfileThemes.christmasEffects",
+		ambient: CHRISTMAS_AMBIENT_TYPES,
+		clicks: CHRISTMAS_POINTER_CLICKS,
+		trails: CHRISTMAS_POINTER_TRAILS,
+	},
+	{
+		label: "Hanukkah",
+		flag: "features.customProfileThemes.hanukkahEffects",
+		ambient: HANUKKAH_AMBIENT_TYPES,
+		clicks: HANUKKAH_POINTER_CLICKS,
+		trails: HANUKKAH_POINTER_TRAILS,
+	},
+	{
+		label: "New Year's Eve",
+		flag: "features.customProfileThemes.newYearsEffects",
+		ambient: NEW_YEARS_AMBIENT_TYPES,
+		clicks: NEW_YEARS_POINTER_CLICKS,
+		trails: NEW_YEARS_POINTER_TRAILS,
+	},
+];
+
+function seasonalGroupUsed(
+	group: SeasonalEffectGroup,
+	ambient: Ambient | undefined,
+	pointer: PointerEffects | undefined,
+): boolean {
+	return (
+		group.ambient.some((t) => t.key === ambient?.type) ||
+		group.clicks.some((t) => t.key === pointer?.click) ||
+		group.trails.some((t) => t.key === pointer?.trail)
+	);
+}
+
 export function openThemeEditorSidebar(): Promise<void> {
 	if (document.getElementById("kiln-te-sidebar")) return Promise.resolve();
 	if (sidebarOpenPromise) return sidebarOpenPromise;
@@ -109,6 +162,7 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 
 	const values = await preferences.getPreferences();
 	let savedThemes = await _savedThemes.getValue();
+	const remoteConfig = await getConfig().catch(() => null);
 
 	const activeIdRaw =
 		(values.config.themeCreator as any).activeThemeId ?? "default";
@@ -352,6 +406,31 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 	`;
 	document.head.appendChild(styleEl);
 
+	const enabledSeasonalGroups = SEASONAL_EFFECT_GROUPS.filter(
+		(group) =>
+			getFlag(remoteConfig?.flags, group.flag) ||
+			seasonalGroupUsed(group, workingAmbient, workingPointerEffects) ||
+			savedThemes.some((t) =>
+				seasonalGroupUsed(group, t.ambient, t.pointerEffects),
+			),
+	);
+	const extremeDensityEnabled =
+		getFlag(
+			remoteConfig?.flags,
+			"features.customProfileThemes.extremeDensity",
+		) ||
+		(workingAmbient?.density ?? 0) > 3 ||
+		savedThemes.some((t) => (t.ambient?.density ?? 0) > 3);
+	const seasonalOptions = (kind: "ambient" | "clicks" | "trails") =>
+		enabledSeasonalGroups
+			.map(
+				(group) =>
+					`<optgroup label="${group.label}">${group[kind].map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}</optgroup>`,
+			)
+			.join("");
+	const seasonalKeys = (kind: "ambient" | "clicks" | "trails") =>
+		enabledSeasonalGroups.flatMap((group) => group[kind].map((t) => t.key));
+
 	const sidebar = document.createElement("div");
 	sidebar.id = "kiln-te-sidebar";
 	sidebar.setAttribute(NO_POINTER_EFFECTS_ATTR, "");
@@ -519,6 +598,7 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 						<select id="kiln-te-ambient-type" class="form-select form-select-sm">
 							<option value="">None</option>
 							${AMBIENT_TYPES.map((t) => `<option value="${t.key}">${t.label}</option>`).join("")}
+							${seasonalOptions("ambient")}
 						</select>
 					</div>
 					<div class="col-6">
@@ -527,6 +607,7 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 							<option value="1">Light</option>
 							<option value="2">Medium</option>
 							<option value="3">Heavy</option>
+							${extremeDensityEnabled ? '<option value="6">Extreme</option>' : ""}
 						</select>
 					</div>
 				</div>
@@ -609,6 +690,7 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 							<option value="hearts">Hearts</option>
 							<option value="ripples">Ripples</option>
 							<option value="confetti">Confetti</option>
+							${seasonalOptions("clicks")}
 						</select>
 					</div>
 					<div class="col-6">
@@ -619,6 +701,7 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 							<option value="dots">Dots</option>
 							<option value="hearts">Hearts</option>
 							<option value="glow">Glow</option>
+							${seasonalOptions("trails")}
 						</select>
 					</div>
 				</div>
@@ -2298,13 +2381,21 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 	function sanitizeImportedAmbient(raw: unknown): Ambient | undefined {
 		if (!raw || typeof raw !== "object") return undefined;
 		const type = (raw as any).type;
-		if (typeof type !== "string" || !AMBIENT_TYPES.some((t) => t.key === type))
+		if (
+			typeof type !== "string" ||
+			!(
+				AMBIENT_TYPES.some((t) => t.key === type) ||
+				seasonalKeys("ambient").includes(type)
+			)
+		)
 			return undefined;
 		const density = Number((raw as any).density);
 		const color = (raw as any).color;
 		return {
 			type: type as AmbientType,
-			density: Number.isFinite(density) ? Math.min(3, Math.max(1, density)) : 2,
+			density: Number.isFinite(density)
+				? Math.min(extremeDensityEnabled ? 6 : 3, Math.max(1, density))
+				: 2,
 			...(typeof color === "string" && isValidHex(color) ? { color } : {}),
 		};
 	}
@@ -2341,8 +2432,20 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 		const click = (raw as any).click;
 		const trail = (raw as any).trail;
 		const color = (raw as any).color;
-		const validClick = ["sparkles", "hearts", "ripples", "confetti"];
-		const validTrail = ["sparkles", "dots", "hearts", "glow"];
+		const validClick = [
+			"sparkles",
+			"hearts",
+			"ripples",
+			"confetti",
+			...seasonalKeys("clicks"),
+		];
+		const validTrail = [
+			"sparkles",
+			"dots",
+			"hearts",
+			"glow",
+			...seasonalKeys("trails"),
+		];
 		const result: PointerEffects = {};
 		if (typeof click === "string" && validClick.includes(click))
 			result.click = click as PointerEffects["click"];

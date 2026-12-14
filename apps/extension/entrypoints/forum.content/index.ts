@@ -146,6 +146,8 @@ export default defineContentScript({
 					}
 
 					composerFeatures(values, showDisclosures);
+					if (values.enabled.includes("recap"))
+						runFeature("recap", () => create.forumSharePrefill());
 					if (values.enabled.includes("forumDrafts"))
 						runFeature("forumDrafts", () =>
 							create.forumDrafts(

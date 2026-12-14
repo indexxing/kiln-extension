@@ -14,6 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { sendMessage } from "@/utils/messaging";
+import {
+	isXmlModel,
+	type ModelNode,
+	type ModelProperty,
+	parsePackedModel,
+} from "@/utils/modelTree";
+import { createKilnDisclosureBadge } from "@/utils/utilities";
+
 const modelId = +window.location.pathname.split("/")[2];
 
 export function modelTreeInspector(showDisclosures: boolean) {
@@ -28,23 +37,6 @@ export function modelTreeInspector(showDisclosures: boolean) {
 		G: string;
 		B: string;
 		A: string;
-	}
-
-	interface TreeNode {
-		id: string;
-		text: string;
-		icon: string;
-		children: TreeNode[];
-		properties: NodeListOf<Element> | null;
-	}
-
-	function makeId(length: number): string {
-		const chars =
-			"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-		return Array.from(
-			{ length },
-			() => chars[Math.floor(Math.random() * chars.length)],
-		).join("");
 	}
 
 	function readVector(el: Element): Vector3 {
@@ -79,63 +71,66 @@ export function modelTreeInspector(showDisclosures: boolean) {
 		}
 	}
 
-	function getAllProperties(obj: Element): NodeListOf<Element> | null {
+	function getAllProperties(obj: Element): ModelProperty[] {
 		try {
-			return obj
-				.getElementsByTagName("Properties")[0]
-				.querySelectorAll("*[name]");
+			return Array.from(
+				obj.getElementsByTagName("Properties")[0].querySelectorAll("*[name]"),
+				(prop) => ({
+					name: prop.getAttribute("name") ?? "",
+					value: readValue(prop),
+				}),
+			);
 		} catch {
-			return null;
+			return [];
 		}
 	}
 
-	function getDisplayProperty(prop: Element): HTMLElement {
+	function readValue(prop: Element): string | boolean {
 		try {
 			if (prop.tagName === "vector3") {
 				const { X, Y, Z } = readVector(prop);
-				const input = document.createElement("input");
-				input.type = "text";
-				input.disabled = true;
-				input.className = "form-control form-control-sm";
-				input.value = `${X}, ${Y}, ${Z}`;
-				return input;
+				return `${X}, ${Y}, ${Z}`;
 			}
 			if (prop.tagName === "color") {
 				const { R, G, B, A } = readColor(prop);
-				const input = document.createElement("input");
-				input.type = "text";
-				input.disabled = true;
-				input.className = "form-control form-control-sm";
-				input.value = `${R}, ${G}, ${B}, ${A}`;
-				return input;
+				return `${R}, ${G}, ${B}, ${A}`;
 			}
-			if (prop.tagName === "boolean") {
-				const id = makeId(8);
-				const wrapper = document.createElement("div");
-				wrapper.className = "form-check";
-				const checkbox = document.createElement("input");
-				checkbox.className = "form-check-input";
-				checkbox.type = "checkbox";
-				checkbox.disabled = true;
-				checkbox.id = id;
-				checkbox.checked = prop.textContent === "true";
-				const label = document.createElement("label");
-				label.className = "form-check-label";
-				label.htmlFor = id;
-				wrapper.append(checkbox, label);
-				return wrapper;
-			}
-			const input = document.createElement("input");
-			input.type = "text";
-			input.disabled = true;
-			input.className = "form-control form-control-sm";
-			input.value = prop.textContent ?? "";
-			return input;
+			if (prop.tagName === "boolean") return prop.textContent === "true";
+			return prop.textContent ?? "";
 		} catch {
-			const span = document.createElement("span");
-			span.textContent = "Unable to load property.";
-			return span;
+			return "Unable to load property.";
 		}
+	}
+
+	function getDisplayProperty({
+		value,
+		multiline,
+	}: ModelProperty): HTMLElement {
+		if (typeof value === "boolean") {
+			const wrapper = document.createElement("div");
+			wrapper.className = "form-check";
+			const checkbox = document.createElement("input");
+			checkbox.className = "form-check-input";
+			checkbox.type = "checkbox";
+			checkbox.disabled = true;
+			checkbox.checked = value;
+			wrapper.append(checkbox);
+			return wrapper;
+		}
+		if (multiline) {
+			const textarea = document.createElement("textarea");
+			textarea.readOnly = true;
+			textarea.rows = 10;
+			textarea.className = "form-control form-control-sm font-monospace";
+			textarea.value = value;
+			return textarea;
+		}
+		const input = document.createElement("input");
+		input.type = "text";
+		input.disabled = true;
+		input.className = "form-control form-control-sm";
+		input.value = value;
+		return input;
 	}
 
 	function getIcon(classType: string): string {
@@ -225,29 +220,32 @@ export function modelTreeInspector(showDisclosures: boolean) {
 			"Player",
 			"UIButton",
 		]);
-		const name = known.has(classType) ? classType : "object";
+		const aliases: Record<string, string> = {
+			ClientScript: "LocalScript",
+			Mesh: "MeshPart",
+			ServerScript: "ScriptInstance",
+		};
+		const resolved = aliases[classType] ?? classType;
+		const name = known.has(resolved) ? resolved : "Unknown";
 		return (browser.runtime.getURL as (path: string) => string)(
 			`/images/classes/${name}.png`,
 		);
 	}
 
-	function renderItems(modelData: Element | ChildNode): TreeNode[] {
-		const nodes: TreeNode[] = [];
+	function renderItems(modelData: Element | ChildNode): ModelNode[] {
+		const nodes: ModelNode[] = [];
 
 		for (const item of modelData.childNodes) {
 			if ((item as Element).tagName !== "Item") continue;
 
 			const el = item as Element;
-			const classType = el.getAttribute("class") ?? "";
-			const icon = getIcon(classType);
 			const name = getProperty(el, "Name").startsWith("Unable")
 				? getProperty(el, "name")
 				: getProperty(el, "Name");
 
 			nodes.push({
-				id: makeId(10),
-				text: name,
-				icon,
+				name,
+				className: el.getAttribute("class") ?? "",
 				children: renderItems(el),
 				properties: getAllProperties(el),
 			});
@@ -257,7 +255,7 @@ export function modelTreeInspector(showDisclosures: boolean) {
 	}
 
 	function renderPropertiesTable(
-		properties: NodeListOf<Element>,
+		properties: ModelProperty[],
 		propertiesViewEl: HTMLElement,
 	): void {
 		propertiesViewEl.innerHTML = "";
@@ -282,7 +280,7 @@ export function modelTreeInspector(showDisclosures: boolean) {
 			const nameTd = document.createElement("td");
 			nameTd.style.cssText =
 				"padding:3px 6px; border-bottom:1px solid rgba(255,255,255,0.06); white-space:nowrap; color:#ccc; vertical-align:middle;";
-			nameTd.textContent = prop.getAttribute("name") ?? "";
+			nameTd.textContent = prop.name;
 
 			const valTd = document.createElement("td");
 			valTd.style.cssText =
@@ -297,7 +295,7 @@ export function modelTreeInspector(showDisclosures: boolean) {
 	}
 
 	function buildTreeDOM(
-		nodes: TreeNode[],
+		nodes: ModelNode[],
 		propertiesViewEl: HTMLElement,
 	): HTMLUListElement {
 		const ul = document.createElement("ul");
@@ -317,11 +315,11 @@ export function modelTreeInspector(showDisclosures: boolean) {
 			arrow.textContent = node.children.length > 0 ? "▶" : " ";
 
 			const img = document.createElement("img");
-			img.src = node.icon;
+			img.src = getIcon(node.className);
 			img.style.cssText = "width:16px; height:16px; flex-shrink:0;";
 
 			const label = document.createElement("span");
-			label.textContent = node.text;
+			label.textContent = node.name;
 			label.style.cssText = "font-size:13px; white-space:nowrap;";
 
 			row.append(arrow, img, label);
@@ -351,10 +349,6 @@ export function modelTreeInspector(showDisclosures: boolean) {
 				row.classList.add("kiln-tree-row-selected");
 				row.style.background = "rgba(255,255,255,0.1)";
 
-				if (!node.properties) {
-					propertiesViewEl.innerHTML = "";
-					return;
-				}
 				renderPropertiesTable(node.properties, propertiesViewEl);
 			});
 
@@ -396,18 +390,26 @@ export function modelTreeInspector(showDisclosures: boolean) {
 			.addEventListener("click", () => modal.close());
 		modal.showModal();
 
-		let xmlDoc: Document;
+		let bytes: Uint8Array;
 		try {
-			const text = await sendMessage("getModelFile", modelId);
-			xmlDoc = new DOMParser().parseFromString(text, "text/xml");
+			const file = await sendMessage("getModelFile", modelId);
+			bytes = Uint8Array.from(atob(file), (char) => char.charCodeAt(0));
 		} catch {
 			statusEl.textContent = "Invalid Model";
 			return;
 		}
 
-		let nodes: TreeNode[];
+		let nodes: ModelNode[];
 		try {
-			nodes = renderItems(xmlDoc.getElementsByTagName("model")[0]);
+			if (isXmlModel(bytes)) {
+				const xmlDoc = new DOMParser().parseFromString(
+					new TextDecoder().decode(bytes),
+					"text/xml",
+				);
+				nodes = renderItems(xmlDoc.getElementsByTagName("model")[0]);
+			} else {
+				nodes = parsePackedModel(bytes);
+			}
 		} catch {
 			statusEl.textContent = "Error while processing model tree.";
 			return;
@@ -431,4 +433,140 @@ export function modelTreeInspector(showDisclosures: boolean) {
 	const thumbnailCard = document.querySelector(".card:has(.store-thumbnail)")!
 		.parentElement!;
 	thumbnailCard.append(triggerButton);
+}
+
+const MAX_MODEL_BYTES = 40 * 1024 * 1024;
+
+function readAsBase64(file: File): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+		reader.onerror = () => reject(reader.error);
+		reader.readAsDataURL(file);
+	});
+}
+
+async function getModelFileError(file: File): Promise<string | null> {
+	if (!file.name.toLowerCase().endsWith(".ptmd")) {
+		return "Choose a .ptmd model file.";
+	}
+	if (file.size > MAX_MODEL_BYTES) {
+		return "Model files must be 40 MB or smaller.";
+	}
+	const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+	const isZip = [0x50, 0x4b, 0x03, 0x04].every((byte, i) => header[i] === byte);
+	return isZip ? null : "This isn't a valid Polytoria 2.0 model file.";
+}
+
+export function modelUploader(showDisclosures: boolean) {
+	const column = document.querySelector<HTMLElement>(".col-lg-10");
+	if (!column || column.querySelector('[data-kiln="model-uploader"]')) return;
+
+	const card = document.createElement("div");
+	card.className = "card mb-2";
+	card.dataset.kiln = "model-uploader";
+
+	const body = document.createElement("form");
+	body.className = "card-body";
+
+	const title = document.createElement("h5");
+	title.className = "card-title";
+	title.textContent = "Upload a 2.0 model";
+	if (showDisclosures) title.append(createKilnDisclosureBadge());
+
+	const hint = document.createElement("p");
+	hint.className = "small text-muted mb-2";
+	hint.textContent =
+		"Export a model from Polytoria Creator 2.0 as a .ptmd file, then upload it here. Leave the model ID empty to create a new model, or enter one to update it.";
+	if (new URLSearchParams(window.location.search).get("guildID")) {
+		hint.textContent +=
+			" It will be uploaded to your own account, not this guild.";
+	}
+
+	const group = document.createElement("div");
+	group.className = "input-group";
+
+	const input = document.createElement("input");
+	input.type = "file";
+	input.accept = ".ptmd";
+	input.required = true;
+	input.className = "form-control";
+
+	const idInput = document.createElement("input");
+	idInput.type = "number";
+	idInput.min = "1";
+	idInput.step = "1";
+	idInput.placeholder = "Model ID (optional)";
+	idInput.setAttribute("aria-label", "Model ID (optional)");
+	idInput.className = "form-control flex-grow-0 w-25";
+
+	const button = document.createElement("button");
+	button.type = "submit";
+	button.className = "btn btn-primary";
+	button.innerHTML = '<i class="fas fa-upload me-1"></i> Upload';
+
+	const status = document.createElement("div");
+	status.className = "small mt-2";
+	status.setAttribute("role", "status");
+
+	const setStatus = (message: string, tone: string) => {
+		status.className = `small mt-2 text-${tone}`;
+		status.textContent = message;
+	};
+
+	body.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		const file = input.files?.[0];
+		if (!file) return;
+
+		const targetId = Number(idInput.value);
+
+		button.disabled = true;
+		input.disabled = true;
+		idInput.disabled = true;
+		try {
+			const fileError = await getModelFileError(file);
+			if (fileError) {
+				setStatus(fileError, "danger");
+				return;
+			}
+
+			setStatus("Uploading...", "muted");
+			const result = await sendMessage("uploadModel", {
+				file: await readAsBase64(file),
+				modelId: targetId,
+			});
+			if (!result.ok) {
+				setStatus(result.message, "danger");
+				return;
+			}
+
+			setStatus(targetId ? "Model updated. " : "Model uploaded. ", "success");
+			const link = document.createElement("a");
+			link.href = result.data.link;
+			link.textContent = "View model";
+			status.append(link);
+			input.value = "";
+		} catch (err) {
+			setStatus(err instanceof Error ? err.message : String(err), "danger");
+		} finally {
+			button.disabled = false;
+			input.disabled = false;
+			idInput.disabled = false;
+		}
+	});
+
+	group.append(input, idInput, button);
+	body.append(title, hint, group, status);
+	card.append(body);
+
+	const uploadHint = column.querySelector(":scope > .card:not(.mcard)");
+	const heading = column.querySelector(":scope > .row");
+	if (uploadHint) {
+		uploadHint.after(card);
+	} else if (heading) {
+		heading.after(card);
+	} else {
+		column.prepend(card);
+	}
 }

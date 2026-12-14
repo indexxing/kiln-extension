@@ -801,6 +801,49 @@ export function forumFeedbackRedirectBanner() {
 	updateBanner();
 }
 
+export function forumSharePrefill() {
+	const match = window.location.hash.match(/^#kiln-share=(.+)$/);
+	if (!match) return;
+
+	window.history.replaceState(
+		null,
+		"",
+		window.location.pathname + window.location.search,
+	);
+
+	let payload: { title?: unknown; content?: unknown };
+	try {
+		payload = JSON.parse(decodeURIComponent(match[1]));
+	} catch {
+		return;
+	}
+
+	const form = document.querySelector<HTMLFormElement>("#create-form");
+	const titleInput = form?.querySelector<HTMLInputElement>(
+		'input[name="title"]',
+	);
+	const contentTextarea = form?.querySelector<HTMLTextAreaElement>(
+		'textarea[name="content"]',
+	);
+	if (!titleInput || !contentTextarea) return;
+
+	if (typeof payload.title === "string") {
+		titleInput.value = payload.title.slice(
+			0,
+			titleInput.maxLength > 0 ? titleInput.maxLength : 64,
+		);
+		titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+	}
+	if (typeof payload.content === "string") {
+		contentTextarea.value =
+			contentTextarea.maxLength > 0
+				? payload.content.slice(0, contentTextarea.maxLength)
+				: payload.content;
+		contentTextarea.dispatchEvent(new Event("input", { bubbles: true }));
+	}
+	contentTextarea.focus();
+}
+
 export function forumDrafts(showDisclosures: boolean, autoRestore: boolean) {
 	const form = document.querySelector<HTMLFormElement>("#create-form");
 	const titleInput = form?.querySelector<HTMLInputElement>(

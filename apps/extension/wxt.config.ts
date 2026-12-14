@@ -20,7 +20,7 @@ export default defineConfig({
 	browser: "chrome",
 	manifest: ({ mode }) => ({
 		name: "Kiln for Polytoria",
-		description: "50+ features. Everything Polytoria should have built in.",
+		description: "100+ features. Everything Polytoria should have built in.",
 		permissions: [
 			"storage",
 			"declarativeNetRequest",

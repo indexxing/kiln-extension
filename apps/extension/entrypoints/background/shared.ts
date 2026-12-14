@@ -18,6 +18,7 @@ import { Extension } from "@kiln/schemas";
 import type { Runtime } from "webextension-polyfill";
 import type z from "zod";
 import { endpoints } from "@/utils/endpoints";
+import { logCacheHit, logRequest } from "@/utils/requestLog";
 import fallbackConfig from "@/utils/static/fallbackConfig.json";
 import metadata from "@/utils/static/metadata.json";
 import { apiSessions, getFeedbackClientId, kilnBans } from "@/utils/storage";
@@ -93,7 +94,10 @@ const inflightRequests = new Map<string, Promise<any>>();
 
 export function dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
 	const existing = inflightRequests.get(key);
-	if (existing) return existing;
+	if (existing) {
+		logCacheHit("dedupe");
+		return existing;
+	}
 
 	const promise = fn().finally(() => inflightRequests.delete(key));
 	inflightRequests.set(key, promise);
@@ -111,9 +115,12 @@ export async function safeFetch<T>(
 		? { "x-kiln-client-id": await getFeedbackClientId() }
 		: {};
 
+	logRequest(url);
+
 	let response: Response;
 	try {
 		response = await fetch(url, {
+			cache: "no-store",
 			...options,
 			credentials: "include",
 			headers: {
@@ -197,6 +204,7 @@ export async function fetchConfig(): Promise<FetchedConfig> {
 						{ method: "GET" },
 					);
 					result.flags = { ...fallbackConfig.flags, ...result.flags };
+					result.recapEvents ??= fallbackConfig.recapEvents;
 					if (
 						getFlag(result.flags, "apis.usePublicApiProxy", false) &&
 						result.apiAvailability.proxy
@@ -375,9 +383,13 @@ export async function withAuthSession<T>(
 export async function resolveInjectableTabId(
 	sender?: Runtime.MessageSender,
 ): Promise<number | null> {
-	if (sender?.tab?.id != null) return sender.tab.id;
+	if (sender?.tab?.id != null) {
+		logRequest("https://polytoria.com/__page-session", sender.tab.id);
+		return sender.tab.id;
+	}
 
 	const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
 	if (tab?.id == null || !/^https?:/.test(tab.url ?? "")) return null;
+	logRequest("https://polytoria.com/__page-session", tab.id);
 	return tab.id;
 }

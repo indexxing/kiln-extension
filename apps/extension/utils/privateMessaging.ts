@@ -22,13 +22,13 @@ import {
 	resolveDecalUrl,
 } from "@/utils/decal";
 import { createLinkEmbeds } from "@/utils/linkEmbeds";
+import { playMessageSound } from "@/utils/messageSound";
 import { syncMessagingOptIn } from "@/utils/privateMessagingOptIn";
 import { _messagingUiState } from "@/utils/storage";
 import {
 	createKilnDisclosureBadge,
 	getApiSession,
 	getConfig,
-	getFlag,
 	getKilnBan,
 } from "@/utils/utilities";
 
@@ -441,6 +441,9 @@ class MessagingWidget {
 	constructor(
 		private readonly userId: number,
 		private readonly showDisclosures: boolean,
+		private readonly maxGroupMembers: number,
+		private readonly alwaysExpanded: boolean,
+		private readonly soundAssetId: number,
 	) {
 		this.host = h("div", { id: "kiln-private-messaging", class: "kiln-pm" });
 
@@ -455,12 +458,15 @@ class MessagingWidget {
 	async start(): Promise<boolean> {
 		if (!(await this.refreshStatus())) return false;
 		document.body.append(this.host);
-		await this.restore();
-		if (new URLSearchParams(location.search).has(EXPANDED_PARAM)) {
+		const linked = new URLSearchParams(location.search).has(EXPANDED_PARAM);
+		if (!linked && this.opensExpanded()) this.render();
+		else await this.restore();
+		if (linked) {
 			if (!this.open) await this.openPanel();
 			this.expand(false);
 		}
 		this.schedulePoll();
+		void this.checkForSound();
 		document.addEventListener("visibilitychange", () => {
 			if (document.visibilityState === "visible") this.schedulePoll(0);
 		});
@@ -544,6 +550,7 @@ class MessagingWidget {
 		clearTimeout(this.pollTimer);
 		this.pollTimer = setTimeout(async () => {
 			if (document.visibilityState === "visible") await this.poll();
+			await this.checkForSound();
 			this.schedulePoll();
 		}, delay ?? this.pollInterval());
 	}
@@ -572,13 +579,36 @@ class MessagingWidget {
 		}
 	}
 
+	private canPlaySound(): boolean {
+		return this.soundAssetId > 0 && navigator.userActivation.hasBeenActive;
+	}
+
+	private async checkForSound(): Promise<void> {
+		if (!this.canPlaySound()) return;
+		const result = await sendMessage("getState", this.userId);
+		if (!result.ok) return;
+		const status = result.data.data.messaging;
+		await this.announce(status.latestMessageId, status.latestGroupMessageId);
+	}
+
+	private async announce(direct: number, group: number): Promise<void> {
+		if (!this.canPlaySound()) return;
+		const claimed = await sendMessage("claimMessageSound", {
+			userId: this.userId,
+			direct,
+			group,
+		});
+		if (claimed) await playMessageSound(this.soundAssetId);
+	}
+
 	private async refreshStatus(): Promise<boolean> {
-		const result = await sendMessage("getMessagingStatus", this.userId);
+		const result = await sendMessage("getState", this.userId);
 		if (!result.ok) return false;
-		this.unread = result.data.data.unread + result.data.data.groupUnread;
-		this.canMessage = result.data.data.canMessage;
-		this.requestCount = result.data.data.requests;
-		this.inviteCount = result.data.data.groupInvites;
+		const status = result.data.data.messaging;
+		this.unread = status.unread + status.groupUnread;
+		this.canMessage = status.canMessage;
+		this.requestCount = status.requests;
+		this.inviteCount = status.groupInvites;
 		return true;
 	}
 
@@ -849,6 +879,22 @@ class MessagingWidget {
 				changed = true;
 			}
 
+		const incoming = Math.max(
+			0,
+			...latest
+				.filter(
+					(m) =>
+						m.senderId !== this.userId &&
+						!thread.messages.some((old) => old.id === m.id),
+				)
+				.map((m) => m.id),
+		);
+		if (incoming > 0)
+			void this.announce(
+				thread.groupId === null ? incoming : 0,
+				thread.groupId === null ? 0 : incoming,
+			);
+
 		thread.messages = [...known.values()].sort((a, b) => a.id - b.id);
 		const groupKey = (t: { ownerId: number; members: Thread["members"] }) =>
 			JSON.stringify([t.ownerId, t.members]);
@@ -1060,7 +1106,24 @@ class MessagingWidget {
 	}
 
 	private toggle(): void {
-		this.open ? this.close() : this.openPanel();
+		if (this.open) this.close();
+		else if (this.opensExpanded()) void this.openExpanded();
+		else void this.openPanel();
+	}
+
+	private opensExpanded(): boolean {
+		return (
+			this.alwaysExpanded && document.getElementById("main-content") !== null
+		);
+	}
+
+	private async openExpanded(): Promise<void> {
+		const state = (await _messagingUiState.getValue())[this.userId];
+		const opened = state?.open ? this.restore() : this.openPanel();
+		this.open = true;
+		this.expand();
+		await opened;
+		this.schedulePoll();
 	}
 
 	private async openPanel(): Promise<void> {
@@ -1478,7 +1541,9 @@ class MessagingWidget {
 			icon("fa-arrow-left me-1"),
 			"Back",
 		);
-		backBtn.addEventListener("click", () => this.collapse());
+		backBtn.addEventListener("click", () =>
+			this.alwaysExpanded ? this.close() : this.collapse(),
+		);
 
 		const pageHeader = h(
 			"div",
@@ -1548,6 +1613,7 @@ class MessagingWidget {
 			if (problem) error.textContent = problem;
 		};
 		const suggestions = h("div", { class: "kiln-pm-suggest" });
+		goBtn.addEventListener("click", submit);
 		attachUserSuggest(input, suggestions, submit);
 		body.append(
 			h("div", { class: "kiln-pm-new" }, input, goBtn, groupBtn, suggestions),
@@ -2554,13 +2620,13 @@ class MessagingWidget {
 				h(
 					"div",
 					{ class: "kiln-pm-section kiln-pm-section--flush" },
-					`Members (${occupied}/${Extension.MAX_GROUP_MEMBERS})`,
+					`Members (${occupied}/${this.maxGroupMembers})`,
 				),
 				list,
 			];
 
 			if (isOwner()) {
-				if (occupied >= Extension.MAX_GROUP_MEMBERS) {
+				if (occupied >= this.maxGroupMembers) {
 					sections.push(
 						h("div", { class: "kiln-pm-status" }, "This group is full."),
 					);
@@ -2710,8 +2776,8 @@ class MessagingWidget {
 			const add = async () => {
 				if (addBtn.disabled) return;
 				status.textContent = "";
-				if (members.length + 1 >= Extension.MAX_GROUP_MEMBERS) {
-					status.textContent = `Groups can have up to ${Extension.MAX_GROUP_MEMBERS} members, including you`;
+				if (members.length + 1 >= this.maxGroupMembers) {
+					status.textContent = `Groups can have up to ${this.maxGroupMembers} members, including you`;
 					return;
 				}
 				addBtn.disabled = true;
@@ -2899,6 +2965,8 @@ const MESSAGING_NOT_ENABLED = "Private messaging isn't turned on for you";
 export async function initPrivateMessaging(
 	userId: number,
 	showDisclosures: boolean,
+	alwaysExpanded: boolean,
+	soundAssetId: number,
 ): Promise<void> {
 	if (document.getElementById("kiln-private-messaging")) return;
 
@@ -2907,10 +2975,14 @@ export async function initPrivateMessaging(
 	if (await getKilnBan(userId)) return;
 
 	const config = await getConfig();
-	if (!getFlag(config.flags, "features.privateMessaging.enabled", false))
-		return;
 
 	if (!(await syncMessagingOptIn(userId, true))) return;
 
-	await new MessagingWidget(userId, showDisclosures).start();
+	await new MessagingWidget(
+		userId,
+		showDisclosures,
+		config.limits.maxGroupMembers,
+		alwaysExpanded,
+		soundAssetId,
+	).start();
 }

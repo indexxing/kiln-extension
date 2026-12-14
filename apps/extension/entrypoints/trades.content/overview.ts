@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import sadFace from "@/assets/sad-face.webp";
+import { pageFetch } from "@/utils/pageFetch";
 import { _seenTradeIds } from "@/utils/storage";
 import type { UserDetails } from "@/utils/types";
 import {
@@ -156,7 +157,7 @@ export async function nftItems(user: UserDetails, showDisclosures: boolean) {
 	}
 
 	async function fetchTradeItemIds(tradeId: number) {
-		const res = await fetch(`/trade/view/${tradeId}`);
+		const res = await pageFetch(`/trade/view/${tradeId}`);
 		const html = await res.text();
 		const doc = new DOMParser().parseFromString(html, "text/html");
 
@@ -1397,7 +1398,7 @@ export async function tradeManager(user: UserDetails) {
 		completedProgress = { current: 0, total: 0 };
 		renderModal();
 
-		const firstRes = await fetch("/trade/completed?page=1");
+		const firstRes = await pageFetch("/trade/completed?page=1");
 		const firstHtml = await firstRes.text();
 		const firstDoc = new DOMParser().parseFromString(firstHtml, "text/html");
 		const maxPages = getMaxPages(firstDoc);
@@ -1409,7 +1410,7 @@ export async function tradeManager(user: UserDetails) {
 
 		for (let page = 2; page <= maxPages; page++) {
 			await delay(FETCH_DELAY_MS);
-			const res = await fetch(`/trade/completed?page=${page}`);
+			const res = await pageFetch(`/trade/completed?page=${page}`);
 			const html = await res.text();
 			const doc = new DOMParser().parseFromString(html, "text/html");
 			completedTrades.push(...parseTradeRows(doc, "completed"));
@@ -1430,7 +1431,7 @@ export async function tradeManager(user: UserDetails) {
 		inactiveProgress = { current: 0, total: 0 };
 		renderModal();
 
-		const firstRes = await fetch("/trade/inactive?page=1");
+		const firstRes = await pageFetch("/trade/inactive?page=1");
 		const firstHtml = await firstRes.text();
 		const firstDoc = new DOMParser().parseFromString(firstHtml, "text/html");
 		const maxPages = getMaxPages(firstDoc);
@@ -1442,7 +1443,7 @@ export async function tradeManager(user: UserDetails) {
 
 		for (let page = 2; page <= maxPages; page++) {
 			await delay(FETCH_DELAY_MS);
-			const res = await fetch(`/trade/inactive?page=${page}`);
+			const res = await pageFetch(`/trade/inactive?page=${page}`);
 			const html = await res.text();
 			const doc = new DOMParser().parseFromString(html, "text/html");
 			inactiveTrades.push(...parseTradeRows(doc, "inactive"));
@@ -1525,7 +1526,7 @@ export async function tradeManager(user: UserDetails) {
 		if (scraped) return;
 		scraped = true;
 
-		const firstRes = await fetch("/trade/pending?page=1");
+		const firstRes = await pageFetch("/trade/pending?page=1");
 		const firstHtml = await firstRes.text();
 		const firstDoc = new DOMParser().parseFromString(firstHtml, "text/html");
 		const maxInboundPages = getMaxPages(firstDoc);
@@ -1535,7 +1536,7 @@ export async function tradeManager(user: UserDetails) {
 
 		for (let page = 2; page <= maxInboundPages; page++) {
 			await delay(FETCH_DELAY_MS);
-			const res = await fetch(`/trade/pending?page=${page}`);
+			const res = await pageFetch(`/trade/pending?page=${page}`);
 			const html = await res.text();
 			const doc = new DOMParser().parseFromString(html, "text/html");
 			trades.push(...parseTradeRows(doc, "inbound"));
@@ -1543,7 +1544,7 @@ export async function tradeManager(user: UserDetails) {
 			renderModal();
 		}
 
-		const firstOutRes = await fetch("/trade/sent?page=1");
+		const firstOutRes = await pageFetch("/trade/sent?page=1");
 		const firstOutHtml = await firstOutRes.text();
 		const firstOutDoc = new DOMParser().parseFromString(
 			firstOutHtml,
@@ -1557,7 +1558,7 @@ export async function tradeManager(user: UserDetails) {
 
 		for (let page = 2; page <= maxOutboundPages; page++) {
 			await delay(FETCH_DELAY_MS);
-			const res = await fetch(`/trade/sent?page=${page}`);
+			const res = await pageFetch(`/trade/sent?page=${page}`);
 			const html = await res.text();
 			const doc = new DOMParser().parseFromString(html, "text/html");
 			trades.push(...parseTradeRows(doc, "outbound"));

@@ -16,6 +16,7 @@
 
 import type { Extension } from "@kiln/schemas";
 import { POLYTORIA_CDN_URL } from "@/utils/decal";
+import { sendMessage } from "@/utils/messaging";
 import { FONTS, hexToRgb, isValidHex } from "@/utils/theme";
 import {
 	applyAmbient as sharedApplyAmbient,
@@ -30,6 +31,7 @@ export type ProfileAmbient = Extension.ProfileAmbient;
 export type ProfileSticker = Extension.ProfileSticker;
 export type ProfileNote = Extension.ProfileNote;
 export type ProfileVideo = Extension.ProfileVideo;
+export type ProfileMusicTrack = Extension.ProfileMusicTrack;
 export type ProfileCardStyle = Extension.ProfileCardStyle;
 export type ProfileAvatarBackdrop = Extension.ProfileAvatarBackdrop;
 export type ProfilePointerEffects = Extension.ProfilePointerEffects;
@@ -43,6 +45,7 @@ export type ProfileThemeExtras = {
 	stickers?: ProfileSticker[];
 	notes?: ProfileNote[];
 	videos?: ProfileVideo[];
+	music?: ProfileMusicTrack[];
 	cardStyle?: ProfileCardStyle;
 	avatarBackdrop?: ProfileAvatarBackdrop;
 	pointerEffects?: ProfilePointerEffects;
@@ -51,6 +54,15 @@ export type ProfileThemeExtras = {
 export const DEFAULT_MAX_STICKERS = 30;
 export const DEFAULT_MAX_NOTES = 10;
 export const MAX_VIDEOS = 2;
+export const MAX_MUSIC_TRACKS = 20;
+export const MAX_MUSIC_TITLE = 60;
+
+export function parsePolytoriaAudioId(input: string): number | null {
+	const value = input.trim();
+	if (/^\d{1,10}$/.test(value)) return Number(value);
+	const match = value.match(/polytoria\.com\/(?:store|assets)\/(\d{1,10})/i);
+	return match ? Number(match[1]) : null;
+}
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = new Set([
@@ -137,6 +149,7 @@ const STICKER_LAYER_ID = "kiln-pt-stickers";
 const NOTE_CLASS = "kiln-pt-note";
 const NOTE_LAYER_ID = "kiln-pt-notes";
 const VIDEOS_ID = "kiln-pt-videos";
+const MUSIC_ID = "kiln-pt-music";
 const PAGE_ANCHOR = "page";
 const NATIVE_ACHIEVEMENTS_ID = "user-pinned-achievements-card";
 
@@ -298,6 +311,7 @@ function watchColumns() {
 		renderStickers();
 		renderNotes();
 		renderVideos();
+		renderMusic();
 		observeColumns();
 	});
 	observeColumns();
@@ -618,7 +632,7 @@ function renderVideos() {
 
 	const card = existing ?? document.createElement("div");
 	card.id = VIDEOS_ID;
-	card.className = "card mb-3";
+	card.className = "card mt-4";
 	card.dataset.signature = signature;
 
 	const body = document.createElement("div");
@@ -646,6 +660,171 @@ function renderVideos() {
 		if (tabs?.parentElement === right) right.insertBefore(card, tabs);
 		else right.appendChild(card);
 	}
+}
+
+const audioUrls = new Map<number, string>();
+let musicAudio: HTMLAudioElement | null = null;
+
+function stopMusic() {
+	musicAudio?.pause();
+	musicAudio?.removeAttribute("src");
+	musicAudio?.load();
+	musicAudio = null;
+}
+
+async function resolveTrackUrl(assetId: number): Promise<string | null> {
+	const cached = audioUrls.get(assetId);
+	if (cached) return cached;
+	const result = await sendMessage("getAssetAudio", assetId);
+	if (!result.ok || !result.data.url) return null;
+	audioUrls.set(assetId, result.data.url);
+	return result.data.url;
+}
+
+function renderMusic() {
+	const tracks = (current?.music ?? [])
+		.filter(
+			(t) =>
+				Number.isInteger(t.assetId) &&
+				t.assetId > 0 &&
+				typeof t.title === "string" &&
+				t.title.trim(),
+		)
+		.slice(0, MAX_MUSIC_TRACKS);
+	const existing = document.getElementById(MUSIC_ID);
+
+	if (tracks.length === 0) {
+		existing?.remove();
+		stopMusic();
+		return;
+	}
+
+	const signature = tracks.map((t) => `${t.assetId}:${t.title}`).join("|");
+	if (existing?.dataset.signature === signature) return;
+	if (!document.body) return;
+
+	stopMusic();
+	existing?.remove();
+
+	const widget = document.createElement("div");
+	widget.id = MUSIC_ID;
+	widget.dataset.signature = signature;
+	Object.assign(widget.style, {
+		position: "fixed",
+		left: "16px",
+		bottom: document.getElementById("kiln-bg-music-widget") ? "64px" : "16px",
+		zIndex: "2147483000",
+		display: "flex",
+		alignItems: "center",
+		gap: "10px",
+		cursor: "pointer",
+		userSelect: "none",
+		maxWidth: "min(360px, calc(100vw - 32px))",
+		padding: "8px 14px",
+		border: "1px solid rgba(255,255,255,0.18)",
+		borderRadius: "999px",
+		background: "rgba(20,20,24,0.85)",
+		color: "#fff",
+		fontSize: "13px",
+		backdropFilter: "blur(6px)",
+		boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
+	});
+
+	const makeButton = (icon: string, label: string) => {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.setAttribute("aria-label", label);
+		button.title = label;
+		button.innerHTML = `<i class="fa-solid ${icon}"></i>`;
+		Object.assign(button.style, {
+			background: "none",
+			border: "none",
+			padding: "0",
+			color: "inherit",
+			cursor: "pointer",
+			flexShrink: "0",
+		});
+		return button;
+	};
+	widget.setAttribute("role", "button");
+	widget.tabIndex = 0;
+	const icon = document.createElement("i");
+	icon.className = "fa-solid fa-play";
+	icon.style.flexShrink = "0";
+	const back = makeButton("fa-backward-step", "Skip backward");
+	const label = document.createElement("span");
+	label.style.cssText =
+		"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;";
+	label.textContent = "Play music";
+	const next = makeButton("fa-forward-step", "Skip forward");
+	widget.append(icon, label, back, next);
+	document.body.appendChild(widget);
+
+	let currentIndex = 0;
+	let token = 0;
+	const audio = new Audio();
+	musicAudio = audio;
+
+	const sync = () => {
+		const playing = !audio.paused;
+		icon.className = `fa-solid ${playing ? "fa-pause" : "fa-play"}`;
+		const action = playing ? "Pause music" : "Play music";
+		widget.setAttribute("aria-label", action);
+		widget.title = action;
+		const title = tracks[currentIndex].title;
+		label.textContent =
+			audio.paused && !audio.src
+				? action
+				: `${title}${tracks.length > 1 ? ` (${currentIndex + 1}/${tracks.length})` : ""}`;
+	};
+
+	const play = async (index: number) => {
+		currentIndex = (index + tracks.length) % tracks.length;
+		const myToken = ++token;
+		const url = await resolveTrackUrl(tracks[currentIndex].assetId);
+		if (myToken !== token || audio !== musicAudio) return;
+		if (!url) {
+			label.textContent = `${tracks[currentIndex].title} (unavailable)`;
+			return;
+		}
+		audio.src = url;
+		audio.play().catch(() => {});
+	};
+
+	audio.addEventListener("play", sync);
+	audio.addEventListener("pause", sync);
+	audio.addEventListener("ended", () => {
+		if (currentIndex < tracks.length - 1) play(currentIndex + 1);
+		else {
+			currentIndex = 0;
+			audio.removeAttribute("src");
+			sync();
+		}
+	});
+
+	const toggle = () => {
+		if (!audio.src) play(currentIndex);
+		else if (audio.paused) audio.play().catch(() => {});
+		else audio.pause();
+	};
+	widget.addEventListener("click", toggle);
+	widget.addEventListener("keydown", (e) => {
+		if (e.target !== widget || (e.key !== " " && e.key !== "Enter")) return;
+		e.preventDefault();
+		toggle();
+	});
+	next.addEventListener("click", (e) => {
+		e.stopPropagation();
+		if (tracks.length > 1) play(currentIndex + 1);
+		else if (audio.src) audio.currentTime = audio.currentTime + 10;
+	});
+	back.addEventListener("click", (e) => {
+		e.stopPropagation();
+		if (tracks.length > 1 && (!audio.src || audio.currentTime < 3))
+			play(currentIndex - 1);
+		else if (audio.src) audio.currentTime = Math.max(0, audio.currentTime - 10);
+	});
+	sync();
 }
 
 function pinAt(x: number, y: number): HTMLElement | null {
@@ -896,6 +1075,7 @@ export function applyProfileExtras(
 	renderStickers();
 	renderNotes();
 	renderVideos();
+	renderMusic();
 	syncPinLifecycle();
 	setEditListeners(
 		!!editing && !!(extras?.stickers?.length || extras?.notes?.length),
@@ -921,6 +1101,7 @@ export function extrasFromTheme(theme: {
 	stickers?: ProfileSticker[] | null;
 	notes?: ProfileNote[] | null;
 	videos?: ProfileVideo[] | null;
+	music?: ProfileMusicTrack[] | null;
 	cardStyle?: ProfileCardStyle | null;
 	avatarBackdrop?: ProfileAvatarBackdrop | null;
 	pointerEffects?: ProfilePointerEffects | null;
@@ -933,6 +1114,7 @@ export function extrasFromTheme(theme: {
 		stickers: theme.stickers?.length ? theme.stickers : undefined,
 		notes: theme.notes?.length ? theme.notes : undefined,
 		videos: theme.videos?.length ? theme.videos : undefined,
+		music: theme.music?.length ? theme.music : undefined,
 		cardStyle: theme.cardStyle ?? undefined,
 		avatarBackdrop: theme.avatarBackdrop ?? undefined,
 		pointerEffects: theme.pointerEffects ?? undefined,

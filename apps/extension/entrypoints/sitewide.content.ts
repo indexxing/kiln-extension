@@ -20,10 +20,12 @@ import errorIcon from "@/assets/error.svg";
 import plusIcon from "@/assets/plus.svg";
 import plusDeluxeIcon from "@/assets/plusDx.svg";
 import _preferencesJson from "@/public/preferences.json";
+import { searchAliases } from "@/utils/aliasSearch";
 
 const preferencesData = _preferencesJson.preferences;
 
 import { initCommandPalette } from "@/utils/commandPalette";
+import { DARK_WINTER_CSS, NORTHERN_LIGHTS_CSS } from "@/utils/darkWinter";
 import { escapeHtml } from "@/utils/escapeHtml";
 import type { FeatureId } from "@/utils/featureIds.generated";
 import { PATH_FEATURES } from "@/utils/featurePaths.generated";
@@ -33,6 +35,7 @@ import { initPrivateMessaging } from "@/utils/privateMessaging";
 import { syncMessagingOptIn } from "@/utils/privateMessagingOptIn";
 import { syncPublicOutfits } from "@/utils/publicOutfits";
 import { syncPublicTimezone } from "@/utils/publicTimezone";
+import { startRequestLogging } from "@/utils/requestLogContent";
 import { runFeature } from "@/utils/runFeature";
 import {
 	_pastNotifications,
@@ -85,6 +88,25 @@ export default defineContentScript({
 	runAt: "document_start",
 	async main() {
 		registerErrorTracking();
+		void startRequestLogging();
+
+		try {
+			const earlyValues = await preferences.getPreferences();
+			if (earlyValues.enabled.includes("darkWinter")) {
+				const winterStyle = document.createElement("style");
+				winterStyle.id = "kiln-dark-winter";
+				winterStyle.textContent = DARK_WINTER_CSS;
+				(document.head || document.documentElement).appendChild(winterStyle);
+				if (earlyValues.config.darkWinter?.northernLights !== false) {
+					const auroraStyle = document.createElement("style");
+					auroraStyle.id = "kiln-northern-lights";
+					auroraStyle.textContent = NORTHERN_LIGHTS_CSS;
+					(document.head || document.documentElement).appendChild(auroraStyle);
+				}
+			}
+		} catch (err) {
+			console.error("[Kiln] Failed to apply dark winter", err);
+		}
 
 		const isProfilePage = /^\/(u\/[^/]+|users\/\d+)\/?$/.test(
 			location.pathname,
@@ -219,7 +241,12 @@ export default defineContentScript({
 
 					if (values.enabled.includes("privateMessaging")) {
 						runFeature("privateMessaging", () =>
-							initPrivateMessaging(user.userId, showDisclosures),
+							initPrivateMessaging(
+								user.userId,
+								showDisclosures,
+								values.config.privateMessaging?.alwaysExpanded === true,
+								Number(values.config.privateMessaging?.soundAsset) || 0,
+							),
 						);
 					} else {
 						runFeature("privateMessagingOptOut", () =>
@@ -356,12 +383,20 @@ export default defineContentScript({
 					}
 
 					if (values.enabled.includes("reenableSearch")) {
-						runFeature("reenableSearch", () => reenableSearch());
+						runFeature("reenableSearch", () =>
+							reenableSearch(
+								values.enabled.includes("userAliases"),
+								showDisclosures,
+							),
+						);
 					}
 
 					if (values.enabled.includes("commandPalette")) {
 						runFeature("commandPalette", () =>
-							initCommandPalette(showDisclosures),
+							initCommandPalette(
+								showDisclosures,
+								values.enabled.includes("userAliases"),
+							),
 						);
 					}
 
@@ -888,8 +923,7 @@ function footerInjectionInfo(enabledIds: FeatureId[]) {
 	const injectionInfo = document.createElement("small");
 	injectionInfo.classList.add("d-block", "text-muted", "mt-3");
 	injectionInfo.style.fontSize = "0.7rem";
-	injectionInfo.innerText =
-		`Hover to see the features Kiln has added to the current page (${activeNames.length})`;
+	injectionInfo.innerText = `Hover to see the features Kiln has added to the current page (${activeNames.length})`;
 	injectionInfo.dataset.bsToggle = "tooltip";
 	injectionInfo.dataset.bsTitle = activeNames.join(", ");
 
@@ -1451,6 +1485,7 @@ function createSearchResultItem(user: {
 	thumbnailUrl: string | null;
 	isStaff: boolean;
 	userRoleClass: string | null;
+	subtitle?: string;
 }): HTMLElement {
 	const item = document.createElement("div");
 	item.className = "search-item highlight";
@@ -1468,7 +1503,7 @@ function createSearchResultItem(user: {
 			</div>
 			<div class="col">
 				<div class="mt-1 ${usernameClass}" style="line-height:1.1;">${escapeHtml(user.username)}</div>
-				<div class="text-muted"><small style="font-size:0.8em;">${user.isStaff ? "Staff" : "Player"}</small></div>
+				<div class="text-muted"><small style="font-size:0.8em;">${escapeHtml(user.subtitle ?? (user.isStaff ? "Staff" : "Player"))}</small></div>
 			</div>
 		</div>
 	`;
@@ -1480,7 +1515,7 @@ function createSearchResultItem(user: {
 	return item;
 }
 
-function reenableSearch() {
+function reenableSearch(useAliases: boolean, showDisclosures: boolean) {
 	const input = document.getElementById("gsearch") as HTMLInputElement | null;
 	if (!input) {
 		console.warn("[Kiln] #gsearch not found");
@@ -1524,16 +1559,35 @@ function reenableSearch() {
 				'<div class="text-center text-muted p-2"><span class="spinner-border spinner-border-sm"></span> Searching...</div>';
 			highlightSection.classList.remove("d-none");
 
-			const result = await sendMessage("searchUsersByActivity", query);
+			const [result, aliased] = await Promise.all([
+				sendMessage("searchUsersByActivity", query),
+				useAliases ? searchAliases(query) : [],
+			]);
 			if (thisRequest !== requestId) return;
 
-			if (!result.ok || result.data.length === 0) {
+			const aliasedIds = new Set(aliased.map((user) => user.userId));
+			const users = result.ok
+				? result.data.filter((user) => !aliasedIds.has(user.userId))
+				: [];
+
+			if (aliased.length === 0 && users.length === 0) {
 				clearResults();
 				return;
 			}
 
 			resultsContainer.innerHTML = "";
-			for (const user of result.data) {
+			for (const user of aliased) {
+				const item = createSearchResultItem({
+					...user,
+					username: user.alias,
+					subtitle: user.username
+						? `Real username: ${user.username}`
+						: undefined,
+				});
+				applyKilnDisclosureTitle(item, showDisclosures, "Kiln alias");
+				resultsContainer.appendChild(item);
+			}
+			for (const user of users) {
 				resultsContainer.appendChild(createSearchResultItem(user));
 			}
 			highlightSection.classList.remove("d-none");

@@ -18,6 +18,20 @@ import type { PolyTrack, Polytoria } from "@kiln/schemas";
 import errorIcon from "@/assets/error.svg";
 import sadFace from "@/assets/sad-face.webp";
 import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
+import { JOLLYTORIA_PARAM, showJollytoriaPage } from "@/utils/jollytoria";
+import { dressJollytoriaCard } from "@/utils/jollytoriaCard";
+import {
+	formatRecapPost,
+	parseRecapYearParam,
+	RECAP_NAME,
+	type Recap,
+	recapYearFor,
+	reelSlideIds,
+} from "@/utils/recap";
+import { downloadRecapCard } from "@/utils/recapCard";
+import { openRecapReel } from "@/utils/recapReel";
+import { recapStyles, recapWidgetHtml } from "@/utils/recapView";
+import fallbackConfig from "@/utils/static/fallbackConfig.json";
 import {
 	_bestFriends,
 	_homepageSectionOrder,
@@ -25,11 +39,13 @@ import {
 	isChrome,
 	preferences,
 } from "@/utils/storage";
-import type { CurrencyCode, FeedPost } from "@/utils/types";
+import type { CurrencyCode, FeedPost, Result } from "@/utils/types";
 import {
 	applyKilnDisclosureTitle,
 	createKilnDisclosureBadge,
 	formatNotificationRelativeTime,
+	getConfig,
+	getFlag,
 	getUserDetails,
 	kilnDisclosureBadgeHtml,
 	openVerificationModal,
@@ -50,11 +66,13 @@ export default defineContentScript({
 		]).then(([values, showDisclosures]) => {
 			if (values.enabled.includes("favoritedPlaces"))
 				favoritedPlaces(showDisclosures);
-			if (values.enabled.includes("eventProgressTracker"))
+			if (values.enabled.includes("eventProgressTracker")) {
 				eventProgressTracker(
 					showDisclosures,
 					values.config.eventProgressTracker.hideNativeEventCard,
 				);
+				jollytoria(showDisclosures);
+			}
 			if (values.enabled.includes("bestFriends")) bestFriends(showDisclosures);
 			if (values.enabled.includes("irlBrickPrice"))
 				irlBrickPrice(
@@ -78,6 +96,8 @@ export default defineContentScript({
 
 			if (values.enabled.includes("myFeedPosts")) myFeedPosts();
 			if (values.enabled.includes("searchFeedPosts")) searchFeedPosts();
+
+			if (values.enabled.includes("recap")) recap(showDisclosures);
 
 			if (values.enabled.includes("reorderableHomepage"))
 				reorderableHomepage(showDisclosures);
@@ -301,20 +321,19 @@ function eventProgressTracker(
 	const container = document.createElement("div");
 	container.id = "home-eventProgress";
 	container.innerHTML = `
-		<div class="card card-dash mcard mb-3" style="background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url('https://cdn.polytoria.com/assets/MS2A5CfZKh2Gs1r_mFAV-Koe4nDi0ukn.png') !important; background-size: cover !important; background-position: center; overflow: hidden;">
+		<div class="card card-dash mcard mb-3" data-kiln="event-card" style="overflow: hidden;">
 			<div class="card-body pb-0">
 				<div class="row w-100 g-0 align-items-center">
 					<div class="col">
-						<h3 class="text-uppercase mb-2">Trouble in Samhaven${kilnDisclosureBadgeHtml(showDisclosures)}</h3>
-						<a href="/places/145500" class="btn btn-primary btn-sm">Play the Event</a>
-						<a href="/my/avatar/" class="btn btn-success btn-sm ms-1">Customize your Avatar!</a>
+						<h3 class="text-uppercase mb-2"><span data-kiln="event-name"></span>${kilnDisclosureBadgeHtml(showDisclosures)}</h3>
+						<p class="mb-0" data-kiln="event-description"></p>
 					</div>
 					<div class="col-md-2 text-center">
 						<small class="text-muted text-uppercase">Event Progress</small>
 						<h2 class="mb-0" data-kiln="event-progress">-%</h2>
 					</div>
 					<div class="col-md-2 text-center">
-						<small class="text-muted text-uppercase">Items Collected</small>
+						<small class="text-muted text-uppercase" data-kiln="event-items-label">Items Collected</small>
 						<h2 class="mb-0" data-kiln="event-collected">-/-</h2>
 					</div>
 					<div class="col-auto ms-auto">
@@ -323,15 +342,17 @@ function eventProgressTracker(
 						</button>
 					</div>
 				</div>
+				<div data-kiln="event-details" hidden>
 				<div class="progress my-3" role="progressbar" aria-label="Event progress" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
 					<div class="progress-bar progress-bar-striped progress-bar-animated text-bg-success" data-kiln="event-progress-bar" style="width: 0%;">0%</div>
 				</div>
 				<hr>
 				<div class="card-body p-0 m-1 mb-0 d-flex" data-kiln="event-items" style="overflow-x: auto; gap: 8px; padding-bottom: 8px;"></div>
-				<div class="row text-center mt-4">
-					<div class="col">
-						<small class="text-muted">Feature of Kiln, happy halloween <3  -Index :&rpar;</small>
-					</div>
+				</div>
+				<div class="mt-4" data-kiln="event-actions" style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;">
+					<a class="btn btn-primary btn-sm" style="justify-self: start;" data-kiln="event-play">Play the Event</a>
+					<small class="text-muted text-center">Feature of Kiln</small>
+					<a href="/my/avatar/" class="btn btn-success btn-sm" style="justify-self: end;" data-kiln="event-avatar">Customize your Avatar!</a>
 				</div>
 			</div>
 		</div>
@@ -345,6 +366,46 @@ function eventProgressTracker(
 	if (hideNativeEventCard) {
 		document.querySelector(".home-event-container")?.remove();
 	}
+
+	void getConfig().then((config) => {
+		const event = config.currentEvent ?? fallbackConfig.currentEvent;
+		const gradient =
+			event.backgroundGradient ??
+			fallbackConfig.currentEvent.backgroundGradient;
+		container.querySelector<HTMLElement>(
+			'[data-kiln="event-card"]',
+		)!.style.cssText +=
+			`background: ${gradient}, url('${event.backgroundUrl}') center / cover !important;`;
+		container.querySelector('[data-kiln="event-name"]')!.textContent =
+			event.name;
+		const playEl = container.querySelector<HTMLAnchorElement>(
+			'[data-kiln="event-play"]',
+		)!;
+		playEl.href = event.link;
+		playEl.textContent = event.link.startsWith("/places/")
+			? "Play the Event"
+			: "View the Event";
+		void (async () => {
+			const guide = await sendMessage("getJollytoria");
+			if (!guide.ok || guide.data.slug !== event.slug) {
+				container.querySelector<HTMLElement>(
+					'[data-kiln="event-details"]',
+				)!.hidden = false;
+				return;
+			}
+			dressJollytoriaCard(container, () => {
+				void showJollytoriaPage(showDisclosures);
+			});
+		})();
+		const descriptionEl = container.querySelector<HTMLElement>(
+			'[data-kiln="event-description"]',
+		)!;
+		descriptionEl.textContent = event.description ?? "";
+		if (event.entityLabel) {
+			container.querySelector('[data-kiln="event-items-label"]')!.textContent =
+				event.entityLabel;
+		}
+	});
 
 	const itemsContainer = container.querySelector<HTMLElement>(
 		'[data-kiln="event-items"]',
@@ -476,6 +537,13 @@ function eventProgressTracker(
 
 	refreshBtn.addEventListener("click", () => void load());
 	void load();
+}
+
+async function jollytoria(showDisclosures: boolean) {
+	if (!new URLSearchParams(window.location.search).has(JOLLYTORIA_PARAM))
+		return;
+
+	await showJollytoriaPage(showDisclosures);
 }
 
 function bestFriends(showDisclosures: boolean) {
@@ -1446,7 +1514,8 @@ async function searchFeedPosts() {
 					for (const candidate of results) {
 						const item = document.createElement("button");
 						item.type = "button";
-						item.className = "kiln-autocomplete-item list-group-item list-group-item-action flex-shrink-0 py-1 px-2";
+						item.className =
+							"kiln-autocomplete-item list-group-item list-group-item-action flex-shrink-0 py-1 px-2";
 						item.textContent = candidate.label;
 						item.addEventListener("mousedown", (event) => {
 							event.preventDefault();
@@ -1634,7 +1703,170 @@ async function searchFeedPosts() {
 	}
 }
 
+async function recap(showDisclosures: boolean) {
+	const now = new Date();
+	const requestedYear = parseRecapYearParam(
+		new URLSearchParams(window.location.search).get("recap"),
+		now,
+	);
+	const widgetYear = recapYearFor(now);
+	if (widgetYear === null && requestedYear === null) return;
+
+	const config = await getConfig();
+	if (!getFlag(config.flags, "features.recap.enabled")) return;
+
+	const column = document.querySelector<HTMLElement>(".col-lg-8");
+	if (!column) return;
+
+	const imageUrl = browser.runtime.getURL("/images/recap.webp");
+	if (!document.getElementById("kiln-recap-styles")) {
+		const style = document.createElement("style");
+		style.id = "kiln-recap-styles";
+		style.textContent = recapStyles();
+		document.head.appendChild(style);
+	}
+
+	const sharePost = (summary: Recap) => {
+		const post = formatRecapPost(summary);
+		window.open(
+			`/forum/new/5#kiln-share=${encodeURIComponent(JSON.stringify(post))}`,
+			"_blank",
+			"noopener",
+		);
+	};
+
+	const saveImage = async (summary: Recap, button: HTMLButtonElement) => {
+		const label = button.innerHTML;
+		button.disabled = true;
+		button.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Saving...`;
+		try {
+			await downloadRecapCard(summary);
+			button.innerHTML = `<i class="fas fa-check me-1"></i>Saved!`;
+		} catch (err) {
+			console.warn("[Kiln] Recap: couldn't save the image", err);
+			button.innerHTML = `<i class="fas fa-xmark me-1"></i>Couldn't save`;
+		}
+		setTimeout(() => {
+			button.disabled = false;
+			button.innerHTML = label;
+		}, 2000);
+	};
+
+	const playReel = (summary: Recap) => {
+		if (import.meta.env.MODE === "development")
+			console.info("[Kiln] Recap debug: opening slideshow", {
+				generatedAt: summary.generatedAt,
+				events: summary.events.map((event) => ({
+					slug: event.slug,
+					sessions: event.sessions,
+					items: event.items?.length ?? null,
+					owned: event.items?.filter((item) => item.owned).length ?? null,
+				})),
+				slides: reelSlideIds(summary),
+			});
+		const post = formatRecapPost(summary);
+		openRecapReel(summary, {
+			imageUrl,
+			assetUrl: (path) => browser.runtime.getURL(path),
+			onShare: () => sharePost(summary),
+			onSaveImage: (button) => saveImage(summary, button),
+			copyText: `${post.title}\n\n${post.content}`,
+		});
+	};
+
+	const loads = new Map<number, Promise<Result<Recap>>>();
+	const load = (year: number, forceRefresh = false) => {
+		const cached = loads.get(year);
+		if (cached && !forceRefresh) return cached;
+		const promise = (async (): Promise<Result<Recap>> => {
+			const user = await getUserDetails();
+			if (!user)
+				return {
+					ok: false,
+					code: "UNKNOWN",
+					message:
+						"Could not determine your user session. Try refreshing the page.",
+				};
+			const placeIds = [
+				...new Set(
+					Array.from(
+						document.querySelectorAll<HTMLAnchorElement>(
+							'#home-recentlyPlayed a[href^="/places/"], #home-pinnedWorlds a[href^="/places/"], #home-following a[href^="/places/"]',
+						),
+					)
+						.map((link) => Number(link.getAttribute("href")?.split("/")[2]))
+						.filter((id) => Number.isInteger(id) && id > 0),
+				),
+			];
+			return await sendMessage("getRecap", {
+				userId: user.userId,
+				username: user.username,
+				year,
+				placeIds,
+				forceRefresh,
+			});
+		})();
+		loads.set(year, promise);
+		return promise;
+	};
+
+	const open = async (year: number, button?: HTMLButtonElement) => {
+		const label = button?.innerHTML;
+		if (button) {
+			button.disabled = true;
+			button.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Loading your ${year}...`;
+		}
+		const result = await load(year);
+		if (button && label !== undefined) {
+			button.disabled = false;
+			button.innerHTML = label;
+		}
+		if (!result.ok) {
+			const error = column.querySelector<HTMLElement>(
+				'[data-kiln="recap-error"]',
+			);
+			if (error) {
+				error.textContent = result.message;
+				error.classList.remove("d-none");
+			}
+			loads.delete(year);
+			return;
+		}
+		column.querySelector('[data-kiln="recap-error"]')?.classList.add("d-none");
+		playReel(result.data);
+	};
+
+	if (widgetYear !== null) {
+		const widget = document.createElement("div");
+		widget.id = "home-recap";
+		widget.innerHTML = recapWidgetHtml(
+			widgetYear,
+			imageUrl,
+			kilnDisclosureBadgeHtml(showDisclosures),
+		);
+		column.prepend(widget);
+
+		const button = widget.querySelector<HTMLButtonElement>(
+			'[data-kiln="recap-open"]',
+		)!;
+		button.addEventListener("click", () => open(widgetYear, button));
+
+		load(widgetYear).then((result) => {
+			if (!result.ok || result.data.worlds.worldsPlayed < 2) return;
+			const teaser = widget.querySelector('[data-kiln="recap-teaser"]');
+			if (teaser)
+				teaser.textContent = `You played ${result.data.worlds.worldsPlayed} worlds this year. Can you guess your favorite?`;
+		});
+	}
+
+	if (requestedYear !== null) {
+		window.history.replaceState(null, "", window.location.pathname);
+		await open(requestedYear);
+	}
+}
+
 const REORDERABLE_SECTION_LABELS: Record<string, string> = {
+	"home-recap": RECAP_NAME,
 	"home-eventProgress": "Event Progress",
 	"home-pinnedWorlds": "Pinned Worlds",
 	"home-friendsOnline": "Friends",

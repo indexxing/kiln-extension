@@ -53,6 +53,22 @@ const ChartPointSchema = z.object({
 	_value: z.number(),
 });
 
+export const ActivityStatsSeriesSchema = z.object({
+	key: z.string(),
+	label: z.string(),
+	color: z.string().nullable().optional(),
+	points: z.array(ChartPointSchema),
+});
+export type ActivityStatsSeries = z.infer<typeof ActivityStatsSeriesSchema>;
+
+export const ActivityStatsApiSchema = z.object({
+	window: z.string(),
+	start: z.string(),
+	stop: z.string(),
+	series: z.array(ActivityStatsSeriesSchema),
+});
+export type ActivityStatsApi = z.infer<typeof ActivityStatsApiSchema>;
+
 export const WorldStatsValueChartApiSchema = z.object({
 	value: z.array(ChartPointSchema),
 });

@@ -57,6 +57,36 @@ export const FindUserByUsernameApiSchema = z.object({
 });
 export type FindUserByUsernameApi = z.infer<typeof FindUserByUsernameApiSchema>;
 
+export const CreatorUploadApiSchema = z.object({
+	link: z.string(),
+});
+export type CreatorUploadApi = z.infer<typeof CreatorUploadApiSchema>;
+
+export type PackedModelObject = {
+	Name: string;
+	ClassName: string;
+	ID: string;
+	Properties: Record<string, unknown>;
+	Children: PackedModelObject[];
+};
+
+export const PackedModelObjectSchema: z.ZodType<PackedModelObject> = z.lazy(
+	() =>
+		z.object({
+			Name: z.string(),
+			ClassName: z.string(),
+			ID: z.string(),
+			Properties: z.record(z.string(), z.unknown()).default({}),
+			Children: z.array(PackedModelObjectSchema).default([]),
+		}),
+);
+
+export const PackedModelSchema = z.object({
+	Objects: z.array(PackedModelObjectSchema),
+	NonInstanceObjects: z.array(PackedModelObjectSchema).default([]),
+});
+export type PackedModel = z.infer<typeof PackedModelSchema>;
+
 export const InventoryApiSchema = z.object({
 	inventory: z.array(
 		z.object({

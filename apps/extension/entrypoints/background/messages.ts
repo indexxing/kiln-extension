@@ -16,6 +16,8 @@
 
 import { Extension } from "@kiln/schemas";
 import { onMessage } from "@/utils/messaging";
+import { _messageSoundMarks } from "@/utils/storage";
+import { expireKVCache } from "@/utils/utilities";
 import { handle, safeFetch, withAuthSession } from "./shared";
 
 const authHeaders = (token: string) => ({
@@ -23,17 +25,24 @@ const authHeaders = (token: string) => ({
 	"x-kiln-version": browser.runtime.getManifest().version,
 });
 
-onMessage("getMessagingStatus", ({ data: userId }) =>
-	handle(async () =>
-		withAuthSession(userId, (token, config) =>
-			safeFetch(
-				`${config.resolvedUrls.extension}messages/status`,
-				Extension.MessagingStatusApi,
-				{ headers: authHeaders(token) },
-			),
-		),
-	),
-);
+let soundClaims: Promise<unknown> = Promise.resolve();
+
+onMessage("claimMessageSound", ({ data: { userId, direct, group } }) => {
+	const claim = soundClaims.then(async () => {
+		const marks = await _messageSoundMarks.getValue();
+		const mark = marks[userId];
+		await _messageSoundMarks.setValue({
+			...marks,
+			[userId]: {
+				direct: Math.max(direct, mark?.direct ?? 0),
+				group: Math.max(group, mark?.group ?? 0),
+			},
+		});
+		return !!mark && (direct > mark.direct || group > mark.group);
+	});
+	soundClaims = claim.catch(() => {});
+	return claim;
+});
 
 onMessage("setMessagingEnabled", ({ data: { userId, enabled } }) =>
 	handle(async () => {
@@ -85,6 +94,7 @@ onMessage("respondDirectRequest", ({ data: { userId, partnerId, accept } }) =>
 				{ method: "POST", headers: authHeaders(token) },
 			),
 		);
+		await expireKVCache("state", String(userId));
 		return null;
 	}),
 );
@@ -128,6 +138,7 @@ onMessage("markDirectConversationRead", ({ data: { userId, partnerId } }) =>
 				{ method: "POST", headers: authHeaders(token) },
 			),
 		);
+		await expireKVCache("state", String(userId));
 		return null;
 	}),
 );
@@ -204,6 +215,7 @@ onMessage("respondGroupInvite", ({ data: { userId, groupId, accept } }) =>
 				{ method: "POST", headers: authHeaders(token) },
 			),
 		);
+		await expireKVCache("state", String(userId));
 		return null;
 	}),
 );
@@ -282,6 +294,7 @@ onMessage("markGroupConversationRead", ({ data: { userId, groupId } }) =>
 				{ method: "POST", headers: authHeaders(token) },
 			),
 		);
+		await expireKVCache("state", String(userId));
 		return null;
 	}),
 );
@@ -315,6 +328,7 @@ onMessage("removeGroupMember", ({ data: { userId, groupId, memberId } }) =>
 				{ method: "DELETE", headers: authHeaders(token) },
 			),
 		);
+		await expireKVCache("state", String(userId));
 		return null;
 	}),
 );

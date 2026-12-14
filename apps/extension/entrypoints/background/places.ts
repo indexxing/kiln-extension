@@ -19,6 +19,7 @@ import type { Runtime } from "webextension-polyfill";
 import z from "zod";
 import { endpoints } from "@/utils/endpoints";
 import { onMessage, sendMessage } from "@/utils/messaging";
+import { logRequest } from "@/utils/requestLog";
 import metadata from "@/utils/static/metadata.json";
 import { _reviewUpvoteThreshold } from "@/utils/storage";
 import {
@@ -227,19 +228,15 @@ function bufferToBase64(buffer: ArrayBuffer): string {
 	return btoa(binary);
 }
 
-onMessage("downloadPlaceFile", async ({ data: id, sender }) => {
-	checkRateLimit("internal_api", 100);
-	const config = await fetchConfig();
-	if (!config.apiAvailability.internal) throw new ApiDisabledError("internal");
-
-	const tabId = await resolveInjectableTabId(sender);
-	if (tabId == null) return;
-
-	const injectionResults = await browser.scripting.executeScript({
+async function issueCreatorToken(
+	tabId: number,
+	body: { placeID: number | null; isBeta?: boolean },
+): Promise<string> {
+	const results = await browser.scripting.executeScript({
 		target: { tabId },
 		world: "MAIN",
-		args: [id],
-		func: async (id: number) => {
+		args: [body],
+		func: async (body: { placeID: number | null; isBeta?: boolean }) => {
 			const getCookie = (name: string) => {
 				const value = `; ${document.cookie}`;
 				const parts = value.split(`; ${name}=`);
@@ -253,7 +250,7 @@ onMessage("downloadPlaceFile", async ({ data: id, sender }) => {
 					"Content-Type": "application/json",
 					"X-XSRF-TOKEN": xsrfToken,
 				},
-				body: JSON.stringify({ placeID: id }),
+				body: JSON.stringify(body),
 				credentials: "include",
 			});
 			const { token } = (await res.json()) as {
@@ -264,15 +261,27 @@ onMessage("downloadPlaceFile", async ({ data: id, sender }) => {
 		},
 	});
 
-	const creatorToken = injectionResults[0]?.result;
-	if (!creatorToken) throw new Error("Failed to retrieve creator token");
+	const token = results[0]?.result;
+	if (!token) throw new Error("Failed to retrieve creator token");
+	return token as string;
+}
+
+onMessage("downloadPlaceFile", async ({ data: id, sender }) => {
+	checkRateLimit("internal_api", 100);
+	const config = await fetchConfig();
+	if (!config.apiAvailability.internal) throw new ApiDisabledError("internal");
+
+	const tabId = await resolveInjectableTabId(sender);
+	if (tabId == null) return;
+
+	const creatorToken = await issueCreatorToken(tabId, { placeID: id });
 
 	const result = (await safeFetch(
 		`${metadata.endpoints.public}places/get-place?id=${id}&tokenType=creator`,
 		null,
 		{
 			headers: {
-				Authorization: creatorToken as string,
+				Authorization: creatorToken,
 			},
 		},
 		true,
@@ -340,8 +349,51 @@ onMessage("getModelFile", async ({ data: id }) => {
 		true,
 	)) as Blob;
 
-	return await result.text();
+	return bufferToBase64(await result.arrayBuffer());
 });
+
+onMessage("uploadModel", ({ data: { file, modelId }, sender }) =>
+	handle(async () => {
+		await withApi("internal_api", "internal");
+
+		const tabId = await resolveInjectableTabId(sender);
+		if (tabId == null) throw new Error("No active tab");
+
+		const token = await issueCreatorToken(tabId, {
+			placeID: null,
+			isBeta: true,
+		});
+
+		const bytes = Uint8Array.from(atob(file), (char) => char.charCodeAt(0));
+		const form = new FormData();
+		form.append("id", String(modelId));
+		form.append("token", token);
+		form.append("majorVersion", "2");
+		form.append(
+			"data",
+			new Blob([bytes], { type: "application/octet-stream" }),
+			"model.ptmd",
+		);
+
+		const url = `${metadata.endpoints.public}creator/upload-model`;
+		logRequest(url);
+
+		const response = await fetch(url, {
+			method: "POST",
+			headers: { Authorization: token },
+			body: form,
+			credentials: "omit",
+		});
+		if (!response.ok) {
+			const detail = (await response.text()).slice(0, 200);
+			throw new Error(
+				`Polytoria rejected the upload (${response.status}). ${detail}`,
+			);
+		}
+
+		return Polytoria.CreatorUploadApiSchema.parse(await response.json());
+	}),
+);
 
 onMessage("joinPlace", ({ data: { placeId, serverId, version }, sender }) =>
 	handle(async () => {

@@ -20,6 +20,8 @@ import { onMessage } from "@/utils/messaging";
 import { pullKVCache } from "@/utils/utilities";
 import { handle, safeFetch, withApi } from "./shared";
 
+const ASSET_URL_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
+
 onMessage("getStore", ({ data: params }) =>
 	handle(async () => {
 		const config = await withApi("public_api", "public");
@@ -77,9 +79,16 @@ onMessage("getItem", ({ data: id }) =>
 onMessage("getItemMesh", ({ data: id }) =>
 	handle(async () => {
 		const config = await withApi("public_api", "public");
-		return safeFetch(
-			`${config.resolvedUrls.public}assets/serve-mesh/${id}`,
-			Polytoria.MeshApiSchema,
+		return pullKVCache(
+			"assetMesh",
+			String(id),
+			() =>
+				safeFetch(
+					`${config.resolvedUrls.public}assets/serve-mesh/${id}`,
+					Polytoria.MeshApiSchema,
+				),
+			ASSET_URL_CACHE_TTL,
+			false,
 		);
 	}),
 );
@@ -87,9 +96,16 @@ onMessage("getItemMesh", ({ data: id }) =>
 onMessage("getItemTexture", ({ data: id }) =>
 	handle(async () => {
 		const config = await withApi("public_api", "public");
-		return safeFetch(
-			`${config.resolvedUrls.public}assets/serve/${id}/Asset`,
-			Polytoria.MeshApiSchema,
+		return pullKVCache(
+			"assetTexture",
+			String(id),
+			() =>
+				safeFetch(
+					`${config.resolvedUrls.public}assets/serve/${id}/Asset`,
+					Polytoria.MeshApiSchema,
+				),
+			ASSET_URL_CACHE_TTL,
+			false,
 		);
 	}),
 );
@@ -124,7 +140,7 @@ onMessage("getAssetAudio", ({ data: id }) =>
 					`${config.resolvedUrls.public}assets/serve-audio/${id}`,
 					Polytoria.AudioApiSchema,
 				),
-			-1,
+			ASSET_URL_CACHE_TTL,
 			false,
 		);
 	}),

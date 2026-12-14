@@ -16,7 +16,9 @@
 
 import type { Extension, LOVE, PolyTrack, Polytoria } from "@kiln/schemas";
 import { defineExtensionMessaging } from "@webext-core/messaging";
+import { runInRequestContext } from "@/utils/requestLog";
 import type { PolytoriaTradeOwnerHistory } from "../../../packages/schemas/src/apis/love";
+import type { Recap } from "./recap";
 import type {
 	AvatarIFrameState,
 	FeaturedPlacesApi,
@@ -51,6 +53,7 @@ export type ProfileThemePayload = {
 	stickers?: Extension.ProfileSticker[];
 	notes?: Extension.ProfileNote[];
 	videos?: Extension.ProfileVideo[];
+	music?: Extension.ProfileMusicTrack[];
 	cardStyle?: Extension.ProfileCardStyle;
 	avatarBackdrop?: Extension.ProfileAvatarBackdrop;
 	pointerEffects?: Extension.ProfilePointerEffects;
@@ -61,6 +64,10 @@ export interface ProtocolMap {
 	themeAutoUpdated(): void;
 	downloadPlaceFile(id: number): void;
 	getModelFile(id: number): string;
+	uploadModel(data: {
+		file: string;
+		modelId: number;
+	}): Promise<Result<Polytoria.CreatorUploadApi>>;
 	joinPlace(data: {
 		placeId: number;
 		serverId?: number;
@@ -313,6 +320,13 @@ export interface ProtocolMap {
 		pageSize?: number;
 		forceRefresh?: boolean;
 	}): Promise<Result<PolyTrack.GameActivityApi>>;
+	getRecap(data: {
+		userId: number;
+		username: string;
+		year: number;
+		placeIds: number[];
+		forceRefresh?: boolean;
+	}): Promise<Result<Recap>>;
 
 	getApiSession(userId: number): Promise<Result<Extension.CurrentSessionApi>>;
 	startKilnVerification(
@@ -606,9 +620,6 @@ export interface ProtocolMap {
 		userId: number;
 		replyId: string;
 	}): Promise<Result<null>>;
-	getMessagingStatus(
-		userId: number,
-	): Promise<Result<Extension.MessagingStatusApi>>;
 	setMessagingEnabled(data: {
 		userId: number;
 		enabled: boolean;
@@ -629,6 +640,11 @@ export interface ProtocolMap {
 		partnerId: number;
 		before?: number;
 	}): Promise<Result<Extension.DirectMessagesApi>>;
+	claimMessageSound(data: {
+		userId: number;
+		direct: number;
+		group: number;
+	}): Promise<boolean>;
 	sendDirectMessage(data: {
 		userId: number;
 		recipientId: number;
@@ -728,9 +744,7 @@ export interface ProtocolMap {
 	}): Promise<Result<null>>;
 	removePolytoriaPlaceReview(placeId: number): Promise<Result<{ ok: boolean }>>;
 
-	getKilnNotifications(
-		userId: number,
-	): Promise<Result<Extension.NotificationsApi>>;
+	getState(userId: number): Promise<Result<Extension.StateApi>>;
 	markKilnNotificationSeen(data: {
 		userId: number;
 		notificationId: number;
@@ -741,6 +755,7 @@ export interface ProtocolMap {
 	getEvents(): Promise<Result<Extension.EventsListApi>>;
 	getEventItems(eventId: number): Promise<Result<Extension.EventItemsApi>>;
 	getEventProgress(userId: number): Promise<Result<Polytoria.EventItemsApi>>;
+	getJollytoria(): Promise<Result<Extension.JollytoriaApi["data"]>>;
 	getGreatDivideStats(
 		userId: number,
 	): Promise<Result<Extension.GreatDivideStatsApi | Extension.ErrorGeneric>>;
@@ -813,7 +828,26 @@ export interface ProtocolMap {
 		userId: number;
 		id: string;
 	}): Promise<Result<Extension.AddonOkApi>>;
+	logPageVisit(data: { path: string }): Promise<string | null>;
+	logPageStats(data: {
+		id: string;
+		pageApi: number;
+		directApi: number;
+		directWeb: number;
+	}): Promise<void>;
+	clearRequestLog(): Promise<void>;
 }
 
-export const { sendMessage, onMessage } =
-	defineExtensionMessaging<ProtocolMap>();
+const messaging = defineExtensionMessaging<ProtocolMap>();
+
+export const sendMessage = messaging.sendMessage;
+
+export const onMessage = ((
+	type: Parameters<typeof messaging.onMessage>[0],
+	callback: (message: never) => Promise<never> | never,
+) =>
+	messaging.onMessage(type, (message) =>
+		runInRequestContext<never>(message.sender.tab?.id, () =>
+			callback(message as never),
+		),
+	)) as typeof messaging.onMessage;

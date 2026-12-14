@@ -19,16 +19,21 @@ import data from "@/public/preferences.json";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
 import type { FeatureId } from "@/utils/featureIds.generated";
+import { playMessageSound } from "@/utils/messageSound";
 import { sendMessage } from "@/utils/messaging";
+import { parsePolytoriaAudioId } from "@/utils/profileThemeExtras";
 import {
 	_condensedTabBars,
 	_errorLog,
 	_forumFeedbackRedirectBanner,
+	_glbExportAnimations,
 	_kilnUpdatesCategory,
-	_sideProjectPromos,
+	_requestLog,
+	_requestLogEnabled,
 	_reviewUpvoteThreshold,
 	_savedThemes,
 	_showKilnDisclosures,
+	_sideProjectPromos,
 	_textTruncateFix,
 	apiSessions,
 	cache,
@@ -68,6 +73,7 @@ type Tags =
 	| "expression"
 	| "addon"
 	| "experimental"
+	| "seasonal"
 	| "new"
 	| "deprecated"
 	| "misc";
@@ -88,7 +94,7 @@ type SettingData = {
 	requiresSync?: boolean;
 	notes?: Array<{ type: NoteType; text: string }>;
 	config?: Array<{
-		type: "select" | "check" | "searchable-select";
+		type: "select" | "check" | "searchable-select" | "audio";
 		subsetting: string;
 		label?: string;
 		default?: string | boolean;
@@ -101,6 +107,56 @@ type SettingData = {
 	chromeOnly?: boolean;
 	requiresAddon?: boolean;
 };
+
+function createAudioSetting(
+	idSuffix: string,
+	label: string,
+	saved: number,
+	save: (assetId: number) => void,
+): HTMLElement {
+	const inputId = `audio-${idSuffix}`;
+	const wrapper = document.createElement("div");
+	wrapper.className = "my-2";
+	wrapper.style.maxWidth = "350px";
+	wrapper.innerHTML = `
+		<label class="form-label small mb-1" for="${inputId}">${label}</label>
+		<div class="input-group input-group-sm">
+			<input type="text" class="form-control" id="${inputId}" autocomplete="off" placeholder="Audio asset ID or link" />
+			<button type="button" class="btn btn-outline-primary" aria-label="Play sound"><i class="fas fa-play"></i></button>
+		</div>
+		<div class="small text-muted mt-1" role="status"></div>
+	`;
+	const input = wrapper.querySelector("input")!;
+	const button = wrapper.querySelector("button")!;
+	const status = wrapper.querySelector<HTMLElement>("[role=status]")!;
+	const hint = "Leave empty for no sound. Plays for up to 10 seconds.";
+	const play = async (assetId: number) => {
+		status.textContent = (await playMessageSound(assetId))
+			? hint
+			: "Couldn't play that audio.";
+	};
+
+	input.value = saved ? String(saved) : "";
+	status.textContent = hint;
+	input.addEventListener("change", () => {
+		const raw = input.value.trim();
+		const assetId = raw ? parsePolytoriaAudioId(raw) : 0;
+		if (assetId === null) {
+			status.textContent = "Enter a Polytoria audio asset ID or link.";
+			return;
+		}
+		input.value = assetId ? String(assetId) : "";
+		save(assetId);
+		if (assetId) void play(assetId);
+		else status.textContent = hint;
+	});
+	button.addEventListener("click", () => {
+		const assetId = parsePolytoriaAudioId(input.value);
+		if (assetId) void play(assetId);
+		else status.textContent = "Enter a Polytoria audio asset ID or link.";
+	});
+	return wrapper;
+}
 
 type MiscSettingData = Omit<SettingData, "id"> & { id: string };
 
@@ -144,6 +200,7 @@ const MISC_PREFERENCE_STORES: Record<string, MiscPreferenceStore> = {
 	forumFeedbackRedirectBanner: itemStore(_forumFeedbackRedirectBanner),
 	kilnUpdatesCategory: itemStore(_kilnUpdatesCategory),
 	sideProjectPromos: itemStore(_sideProjectPromos),
+	glbExportAnimations: itemStore(_glbExportAnimations),
 };
 
 async function renderMiscPreferences(container: HTMLElement) {
@@ -304,17 +361,12 @@ export async function kilnSettings() {
 	async function initAboutTab() {
 		const container = document.getElementById("kiln-about")!;
 		const config = await getConfig();
-		const showFutureOfKiln = getFlag(
-			config.flags,
-			"general.futureOfKilnNotice.visible",
-			false,
-		);
 		container.innerHTML = `
 			<div class="card mb-2">
 				<div class="card-body">
 					<h4 class="mb-1">Kiln</h4>
 					<p class="text-muted small mb-3">v${version} &middot; Made by <a href="https://polytoria.com/u/Index" target="_blank">Index</a></p>
-					<p class="mb-3">50+ features. Everything Polytoria should have built in.</p>
+					<p class="mb-3">100+ features. Everything Polytoria should have built in.</p>
 					<div class="d-flex flex-column gap-2">
 						<a href="https://discord.gg/dczBuRDKPX" target="_blank" class="btn btn-primary btn-sm align-self-start"
 						data-bs-toggle="tooltip" data-bs-title="Join the Discord to get the latest news on Kiln and participate in polls to shape the extension! Discord is 13+.">
@@ -343,30 +395,6 @@ export async function kilnSettings() {
 					</div>
 				</div>
 			</div>
-			${
-				showFutureOfKiln
-					? `
-			<div class="card mb-2">
-				<div class="card-header">
-					<h5 class="mb-0">The Future of Kiln</h5>
-				</div>
-				<div class="card-body">
-					<p class="mb-3">v2.13.0 is the last feature-packed update for now. Future updates will be mostly bug fixes until Polytoria's new site comes out, which then Kiln might return.</p>
-
-					<p class="mb-3">As some may already know, Polytoria is in the process of remaking the website from scratch, which will make most of Kiln redundant (if they chose to copy its features). That and it'd require significant refactoring to work with the new page layouts.</p>
-
-					<p class="mb-3">Features that depend on my API will still work for the foreseeable future. Don't worry about that (though I'm sure nobody is).</p>
-
-					<p class="mb-3">Making Kiln has been so much fun, and it was awesome to see so many people install it &lt;3</p>
-
-					<hr class="my-3">
-
-					<p class="mb-0 text-muted">Index</p>
-				</div>
-			</div>
-			`
-					: ""
-			}
 			<div class="card mb-2 d-none">
 				<div class="card-header small fw-semibold d-flex justify-content-between align-items-center">
 					<h5 class="mb-0">Support the Extension</h5>
@@ -645,7 +673,7 @@ export async function kilnSettings() {
 		function setConfigDisabled(row: HTMLElement, disabled: boolean) {
 			for (const el of Array.from(
 				row.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-					"input:not(.toggle-btn), select",
+					"input:not(.toggle-btn), select, .input-group button",
 				),
 			)) {
 				el.disabled = disabled;
@@ -799,7 +827,7 @@ export async function kilnSettings() {
 							any
 						>) ?? {};
 
-					const writeConfig = (subsetting: string, value: boolean) => {
+					const writeConfig = (subsetting: string, value: boolean | number) => {
 						if (!values.config[setting.id as keyof typeof values.config])
 							(values.config as Record<string, any>)[setting.id] = {};
 						(
@@ -943,6 +971,15 @@ export async function kilnSettings() {
 							wrapper.appendChild(input);
 							wrapper.appendChild(datalist);
 							configContainer.appendChild(wrapper);
+						} else if (sub.type === "audio") {
+							configContainer.appendChild(
+								createAudioSetting(
+									`${setting.id}-${sub.subsetting}-${primaryTag}`,
+									sub.label ?? "Sound",
+									Number(configValues()[sub.subsetting]) || 0,
+									(assetId) => writeConfig(sub.subsetting, assetId),
+								),
+							);
 						} else if (sub.type === "check") {
 							renderCheck(configContainer, sub, primaryTag);
 						}
@@ -1277,11 +1314,13 @@ export async function kilnSettings() {
 				updateBorders(newBody);
 			}
 
-			const card = document.createElement("div");
-			card.className = "card";
-			card.appendChild(groupBodies[tag]);
-			detailViewEl.appendChild(card);
-			updateBorders(groupBodies[tag]);
+			if (groupBodies[tag].children.length > 0) {
+				const card = document.createElement("div");
+				card.className = "card";
+				card.appendChild(groupBodies[tag]);
+				detailViewEl.appendChild(card);
+				updateBorders(groupBodies[tag]);
+			}
 		}
 
 		let searchDebounce: ReturnType<typeof setTimeout> | null = null;
@@ -2910,6 +2949,49 @@ function initDebugTab(container: HTMLElement) {
 			],
 			'<input id="kd-ban-reason" type="text" class="form-control form-control-sm" style="max-width:260px;" placeholder="Reason (optional)" value="Spamming world reviews" />',
 		),
+		actionCard(
+			"Request Log",
+			null,
+			[
+				{
+					id: "reqlog-toggle",
+					label: "Toggle Logging",
+					variant: "warning",
+					run: async () => {
+						await _requestLogEnabled.setValue(
+							!(await _requestLogEnabled.getValue()),
+						);
+						renderRequestLog();
+					},
+				},
+				{
+					id: "reqlog-refresh",
+					label: "Refresh",
+					run: () => renderRequestLog(),
+				},
+				{
+					id: "reqlog-copy",
+					label: "Copy JSON",
+					run: async (btn) => {
+						await navigator.clipboard.writeText(
+							JSON.stringify(await _requestLog.getValue(), null, 2),
+						);
+						flash(btn, "Copied!");
+					},
+				},
+				{
+					id: "reqlog-clear",
+					label: "Clear",
+					variant: "danger",
+					run: async (btn) => {
+						await sendMessage("clearRequestLog");
+						flash(btn, "Cleared!");
+						renderRequestLog();
+					},
+				},
+			],
+			'<div id="kd-reqlog-view" class="w-100 order-last small"></div>',
+		),
 		actionCard("Error Log", "kd-errors-out", [
 			{
 				id: "view-errors",
@@ -2942,6 +3024,74 @@ function initDebugTab(container: HTMLElement) {
 
 	container.innerHTML = sections.join("");
 	for (const bind of bindings) bind();
+
+	async function renderRequestLog() {
+		const view = document.getElementById("kd-reqlog-view");
+		if (!view) return;
+		const [enabled, log] = await Promise.all([
+			_requestLogEnabled.getValue(),
+			_requestLog.getValue(),
+		]);
+		const total = (counts: Record<string, number>) =>
+			Object.values(counts).reduce((sum, n) => sum + n, 0);
+		const breakdown = (counts: Record<string, number>) =>
+			Object.entries(counts)
+				.sort((a, b) => b[1] - a[1])
+				.map(([key, n]) => `${key}: ${n}`)
+				.join(", ");
+		const polytoriaNet = (counts: Record<string, number>) =>
+			(counts.polytoriaApi ?? 0) +
+			(counts.kilnProxy ?? 0) +
+			(counts.pageSession ?? 0);
+		const otherNet = (counts: Record<string, number>) =>
+			total(counts) - polytoriaNet(counts);
+
+		const visits = [...log.visits].reverse();
+		const totals = visits.reduce(
+			(acc, v) => ({
+				polytoria: acc.polytoria + polytoriaNet(v.net),
+				cached: acc.cached + total(v.cached),
+				page: acc.page + (v.pageApi ?? 0),
+				direct: acc.direct + (v.directApi ?? 0),
+			}),
+			{ polytoria: 0, cached: 0, page: 0, direct: 0 },
+		);
+		const rows = visits
+			.map(
+				(v) => `
+					<tr>
+						<td class="text-nowrap">${escapeHtml(new Date(v.ts).toLocaleString())}</td>
+						<td style="word-break:break-all;">${escapeHtml(v.path)}</td>
+						<td title="${escapeHtml(breakdown(v.net))}">${polytoriaNet(v.net)}</td>
+						<td title="${escapeHtml(breakdown(v.net))}">${otherNet(v.net)}</td>
+						<td title="${escapeHtml(breakdown(v.cached))}">${total(v.cached)}</td>
+						<td>${v.pageApi ?? "-"}</td>
+						<td>${v.directApi ?? "-"} / ${v.directWeb ?? "-"}</td>
+					</tr>`,
+			)
+			.join("");
+
+		view.innerHTML = `
+			<p class="mb-2">
+				Logging is <strong class="${enabled ? "text-success" : "text-danger"}">${enabled ? "ON" : "OFF"}</strong>.
+				${visits.length} page visits in the last 3 days. Background requests are matched to a page by the tab that asked for them, so counts are approximate when a tab does many things at once.
+			</p>
+			<table class="table table-sm mb-2">
+				<thead><tr>
+					<th>Time</th><th>Page</th>
+					<th title="Background requests to Polytoria's API (direct, proxied, or run inside the page)">Kiln&rarr;Polytoria</th>
+					<th title="Background requests to Kiln, PolyTrack and other hosts">Other</th>
+					<th title="Answered from Kiln's cache, or merged into an in-flight request">Cached</th>
+					<th title="Every polytoria.com/api and api.polytoria.com request the page made, including Polytoria's own">Page API</th>
+					<th title="Requests made by Kiln's content scripts: API / any polytoria.com">Direct</th>
+				</tr></thead>
+				<tbody>
+					<tr class="fw-semibold"><td colspan="2">Total</td><td>${totals.polytoria}</td><td></td><td>${totals.cached}</td><td>${totals.page}</td><td>${totals.direct}</td></tr>
+					<tr class="text-muted"><td colspan="2">Not tied to a page (alarms, no tab)</td><td>${polytoriaNet(log.unattributed.net)}</td><td>${otherNet(log.unattributed.net)}</td><td>${total(log.unattributed.cached)}</td><td></td><td></td></tr>
+					${rows}
+				</tbody>
+			</table>`;
+	}
 
 	async function loadStorageOverview() {
 		const body = document.getElementById("kd-storage-body")!;
@@ -3054,6 +3204,7 @@ function initDebugTab(container: HTMLElement) {
 		}
 	}
 
+	renderRequestLog();
 	loadStorageOverview();
 	document
 		.getElementById("kd-refresh-storage")!

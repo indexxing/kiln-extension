@@ -5,7 +5,7 @@
 
 Kiln, previously Poly+, is a quality-of-life browser extension for the Polytoria website.
 
-> "50+ features. Everything Polytoria should have built in."
+> "100+ features. Everything Polytoria should have built in."
 
 ![image](https://img.shields.io/badge/Google_chrome-4285F4?style=for-the-badge&logo=Google-chrome&logoColor=white)
 ![image](https://img.shields.io/badge/Microsoft_Edge-0078D7?style=for-the-badge&logo=Microsoft-edge&logoColor=white)

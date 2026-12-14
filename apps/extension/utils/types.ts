@@ -68,6 +68,7 @@ export type UserDetails = {
 
 export interface CacheInterface {
 	remoteConfig: Record<string, any> | null;
+	jollytoria: Record<string, any> | null;
 	favoritedPlaces: Record<string, Polytoria.PlaceApi[]>;
 	bestFriends: Record<string, any>;
 	inventory: Record<string, any>;

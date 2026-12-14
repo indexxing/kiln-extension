@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { Extension } from "@kiln/schemas";
+import { pageFetch } from "@/utils/pageFetch";
 import { _screenedNotificationIds } from "@/utils/storage";
 import type { ParsedTrade, UserDetails } from "@/utils/types";
 import { applyKilnDisclosureTitle, parseTrade } from "@/utils/utilities";
@@ -103,7 +104,7 @@ export async function screenTradeNotifications(
 		const message = anchor.textContent ?? "";
 		if (!TRADE_NOTIFICATION.test(message)) return;
 
-		const res = await fetch(`/my/notifications/${id}`, {
+		const res = await pageFetch(`/my/notifications/${id}`, {
 			credentials: "include",
 		});
 		const tradeId = new URL(res.url).pathname.match(

@@ -35,6 +35,18 @@ body:has([data-tab="retro"].active) [id="p+retro_items_warning"] {
 	display: block;
 }
 
+#body-parts .bodypart {
+	cursor: pointer;
+	transform-box: fill-box;
+	transform-origin: center;
+}
+
+#body-parts .bodypart:focus-visible {
+	outline: none;
+	stroke: #fff;
+	stroke-width: 10;
+}
+
 .card:has(> #advanced-collapse:not(.show)) > .card-header {
 	border-radius: inherit !important;
 	border: none;
@@ -112,6 +124,15 @@ body:has([data-tab="retro"].active) [id="p+retro_items_warning"] {
 				</div>
 			</div>
 		</div>
+		<div class="input-group mb-2">
+			<label class="input-group-text" for="pose-select">
+				<i class="fa-duotone fa-person-walking me-1"></i>
+				Pose
+			</label>
+			<select class="form-select" id="pose-select">
+				<option value="" selected>Default</option>
+			</select>
+		</div>
 		<button
 			type="button"
 			id="myself"
@@ -145,50 +166,7 @@ body:has([data-tab="retro"].active) [id="p+retro_items_warning"] {
 				Body Colors
 			</h6>
 			<div class="card-body">
-				<div class="card-body text-center" id="body-parts">
-					<div style="margin-bottom: 5px">
-						<button
-							type="button"
-							id="head"
-							class="avatarAction bodypart bp1x1"
-							style="background-color: #e0e0e0;"
-						></button>
-					</div>
-					<div style="margin-bottom: 5px">
-						<button
-							type="button"
-							id="rightArm"
-							class="avatarAction bodypart bp1x2"
-							style="background-color: #e0e0e0; margin-right: 5px;"
-						></button>
-						<button
-							type="button"
-							id="torso"
-							class="avatarAction bodypart bp2x2"
-							style="background-color: #e0e0e0;"
-						></button>
-						<button
-							type="button"
-							class="avatarAction bodypart bp1x2"
-							id="leftArm"
-							style="background-color: #e0e0e0; margin-left: 5px;"
-						></button>
-					</div>
-					<div>
-						<button
-							type="button"
-							class="avatarAction bodypart bp1x2"
-							id="rightLeg"
-							style="background-color: #e0e0e0; margin-right: 5px; padding-right: 18px;"
-						></button>
-						<button
-							type="button"
-							id="leftLeg"
-							class="avatarAction bodypart bp1x2"
-							style="background-color: #e0e0e0; padding-right: 18px;"
-						></button>
-					</div>
-				</div>
+				<div class="card-body text-center" id="body-parts"></div>
 			</div>
 		</div>
 		<div class="card mcard mb-3 mt-3">
@@ -226,6 +204,12 @@ body:has([data-tab="retro"].active) [id="p+retro_items_warning"] {
 						<button type="button" class="btn btn-primary" id="load-asset">
 							Wear
 						</button>
+					</div>
+					<div class="d-none mt-3" id="clothing-layers">
+						<small class="text-muted d-block mb-1" style="font-size: 0.7rem;"
+							>Clothing order (top is drawn over the rest)</small
+						>
+						<ul class="list-group" id="clothing-layers-list"></ul>
 					</div>
 				</div>
 			</div>
@@ -296,19 +280,32 @@ body:has([data-tab="retro"].active) [id="p+retro_items_warning"] {
 			class="card px-2 pt-2 pb-2 mb-2"
 			style="background: transparent; border-color: transparent; border-top-left-radius: 20px; border-top-right-radius: 20px;"
 		>
-			<div class="row mb-1">
+			<div class="row mb-1" id="search-filters">
 				<div class="col-md-4">
 					<div class="input-group">
-						<select id="item-sort" class="form-select retro-items-disable">
+						<select id="item-sort" class="form-select">
 							<option value="name">Name</option>
 							<option value="price">Price</option>
 							<option value="createdAt" selected>Creation Date</option>
 							<option value="updatedAt">Updated Date</option>
 						</select>
-						<select id="item-order" class="form-select retro-items-disable">
+						<select id="item-order" class="form-select">
 							<option value="asc">Ascending</option>
 							<option value="desc">Descending</option>
 						</select>
+					</div>
+				</div>
+				<div class="col-md-3 d-none" id="creator-filter">
+					<div class="position-relative mb-2">
+						<input
+							id="creator-search"
+							type="text"
+							class="form-control"
+							placeholder="Creator username..."
+							aria-label="Filter by creator username"
+							autocomplete="off"
+							spellcheck="false"
+						>
 					</div>
 				</div>
 				<div class="col">
@@ -316,13 +313,13 @@ body:has([data-tab="retro"].active) [id="p+retro_items_warning"] {
 						<input
 							id="item-search"
 							type="text"
-							class="form-control mb-2 retro-items-disable"
+							class="form-control mb-2"
 							placeholder="Search for an item..."
 						>
 						<button
 							type="button"
 							id="search-btn"
-							class="btn btn-primary h-100 retro-items-disable"
+							class="btn btn-primary h-100"
 						>
 							Search
 						</button>

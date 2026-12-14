@@ -1171,6 +1171,13 @@ export function buildThemeCSS(
 	const pmInset = pmIsLight ? darkenHex(cardBg, 8) : secondaryBg;
 	const pmBorder = pmIsLight ? darkenHex(cardBg, 16) : borderColor;
 
+	const navText = getContrastColor(chromeBg);
+	const colorScheme = bodyText === "#ffffff" ? "dark" : "light";
+	const W = "html[data-theme=winter]";
+	const winterNot =
+		":not(.bg-transparent):not(.border-0):not(.shadow-none):not([class*=border-])";
+	const winterCard = `.card${winterNot}`;
+
 	return `
 :root {
   --bs-primary: ${accentColor};
@@ -1675,6 +1682,109 @@ html .kiln-pm {
   background: linear-gradient(180deg, ${accentColor}, ${accentActive}) !important;
   background-origin: border-box !important;
   border-color: rgba(0, 0, 0, 0.25) !important;
+}
+
+:root[data-theme=winter] {
+  color-scheme: ${colorScheme};
+  --pt-body-bg: ${navbarColor};
+  --pt-surface: ${cardBg};
+  --pt-surface-alt: ${cardCap};
+  --pt-surface-raised: ${dropdownBg};
+  --pt-surface-hover: ${secondaryBg};
+  --pt-inset: ${secondaryBg};
+  --pt-overlay: rgba(${nr}, ${ng}, ${nb}, 0.85);
+  --pt-border: ${borderColor};
+  --pt-border-subtle: ${borderColor}40;
+  --pt-border-strong: ${borderColor};
+  --pt-text: ${bodyText};
+  --pt-text-emphasis: ${bodyText};
+  --pt-text-muted: rgba(${btr}, ${btg}, ${btb}, 0.75);
+  --pt-text-subtle: rgba(${btr}, ${btg}, ${btb}, 0.5);
+  --pt-link: ${accentColor};
+  --pt-link-hover: ${accentHover};
+  --pt-primary: ${accentColor};
+  --pt-input-bg: ${secondaryBg};
+  --pt-input-border: ${borderColor};
+  --pt-input-disabled-bg: ${secondaryBg};
+  --pt-check-bg: ${borderColor};
+  --pt-track-bg: ${borderColor};
+  --pt-nav-bg: ${chromeBg};
+  --pt-nav-secondary-bg: ${chromeBg};
+  --pt-nav-border: ${borderColor};
+  --pt-nav-link: ${navText};
+  --pt-nav-link-hover: ${navText};
+  --pt-nav-link-active: ${navText};
+  --pt-nav-search-bg: ${secondaryBg};
+  --pt-nav-mobile-bg: ${chromeBg};
+  --pt-btn-neutral-bg: ${secondaryBg};
+  --pt-btn-neutral-hover-bg: ${borderColor};
+  --pt-btn-neutral-color: ${bodyText};
+  --pt-btn-outline-color: ${bodyText};
+  --pt-card-shadow: none;
+  --pt-img-invert-filter: none;
+  --bs-secondary-color: rgba(${btr}, ${btg}, ${btb}, 0.75);
+  --bs-tertiary-color: rgba(${btr}, ${btg}, ${btb}, 0.5);
+  --bs-emphasis-color: ${bodyText};
+  --bs-emphasis-color-rgb: ${btr}, ${btg}, ${btb};
+}
+${W} body { background-image: none; }
+${W} ::selection { background-color: ${accentColor}; color: ${btnText}; }
+${W} .card,
+${W} ${winterCard},
+${W} .modal-content,
+${W} .card .card${winterNot},
+${W} a .card${winterNot} {
+  border-image: none;
+  box-shadow: none;
+}
+${W} .nav-topbar .nav-link .badge,
+${W} .nav-topbar .nav-link .text-streak,
+${W} .nav-topbar .nav-link.text-streak {
+  background-color: ${secondaryBg};
+  box-shadow: none;
+}
+${W} ${winterCard}:has(>.card-header:first-child) {
+  border-color: ${borderColor};
+}
+${W} ${winterCard}>.card-header:first-child {
+  border-image: none;
+  box-shadow: none;
+}
+${W} .card-header {
+  background-image: none;
+  border-bottom-color: ${borderColor};
+}
+${W} .nav-topbar,
+${W} .nav-secondary,
+${W} .mobile-nav-bottom {
+  background-image: none;
+  box-shadow: none;
+}
+${W} .nav-topbar { border-bottom-color: ${borderColor}; }
+${W} .nav-topbar .nav-link,
+${W} .nav-topbar .navbar-brand,
+${W} .mobile-nav-bottom .mnv-nav-item { text-shadow: none; }
+${W} .btn:not(.btn-link):not(.btn-close):not(.bg-transparent):not(.border-0),
+${W} .badge,
+${W} .nav-pills .nav-link.active,
+${W} .nav-pills .show>.nav-link,
+${W} .nav-tabs .nav-link.active,
+${W} .pagination .page-link,
+${W} .pagination .page-item.active .page-link,
+${W} .pagination .page-link.active {
+  background-image: none;
+  box-shadow: none;
+}
+${W} .nav-pills .nav-link:not(.active):hover { box-shadow: none; }
+${W} .form-control,
+${W} .form-select,
+${W} .form-control:focus,
+${W} .form-select:focus {
+  box-shadow: none;
+}
+${W} .dropdown-menu {
+  border-color: ${borderColor};
+  box-shadow: none;
 }
 `.trim();
 }

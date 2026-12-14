@@ -22,7 +22,7 @@ export const endpoints: typeof metadata.endpoints =
 	import.meta.env.MODE === "development"
 		? {
 				...metadata.endpoints,
-				extension: LOCAL_API,
+				//extension: LOCAL_API,
 				proxy: `${LOCAL_API}proxy/`,
 				currencyRates: `${LOCAL_API}currency-rates`,
 			}

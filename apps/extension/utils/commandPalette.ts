@@ -16,6 +16,7 @@
 
 import type { PolyTrack } from "@kiln/schemas";
 import errorIcon from "@/assets/error.svg";
+import { type AliasSearchResult, searchAliases } from "@/utils/aliasSearch";
 import { safeHttpUrl } from "@/utils/escapeHtml";
 import { sendMessage } from "@/utils/messaging";
 import { kilnDisclosureBadgeHtml } from "@/utils/utilities";
@@ -246,6 +247,35 @@ async function fetchItems(query: string, limit: number): Promise<Groups> {
 	};
 }
 
+function aliasToEntry(user: AliasSearchResult): Entry {
+	return {
+		key: `users:alias:${user.userId}`,
+		title: user.alias,
+		subtitle: user.username ? `Real username: ${user.username}` : null,
+		label: "Alias",
+		image: user.thumbnailUrl,
+		shape: "round",
+		icon: null,
+		href: `/users/${user.userId}`,
+	};
+}
+
+function mergeAliases(aliased: AliasSearchResult[], users: Entry[]): Entry[] {
+	const entries = aliased.map(aliasToEntry);
+	const taken = new Set([
+		...entries.map((entry) => entry.href),
+		...aliased.map((user) => user.username?.toLowerCase()),
+	]);
+	return [
+		...entries,
+		...users.filter(
+			(entry) =>
+				!taken.has(entry.href.replace(/\/$/, "")) &&
+				!taken.has(entry.title.toLowerCase()),
+		),
+	];
+}
+
 function lanesFor(filter: FilterId): Lane[] {
 	if (filter === "all") return ["entities", "content", "items"];
 	if (filter === "items") return ["items"];
@@ -335,7 +365,7 @@ function createItemElement(entry: Entry): HTMLAnchorElement {
 	return anchor;
 }
 
-function createPalette(showDisclosures: boolean) {
+function createPalette(showDisclosures: boolean, useAliases: boolean) {
 	const modKey = modifierLabel();
 
 	const dialog = document.createElement("dialog");
@@ -370,6 +400,7 @@ function createPalette(showDisclosures: boolean) {
 	let query = "";
 	let filter: FilterId = "all";
 	let results: Groups = {};
+	let aliased: AliasSearchResult[] = [];
 	let flat: HTMLAnchorElement[] = [];
 	let active = 0;
 	let pending = 0;
@@ -414,6 +445,8 @@ function createPalette(showDisclosures: boolean) {
 
 		const visible: Groups = { ...results };
 		if (filter === "all") visible.pages = matchPages(query);
+		if (aliased.length > 0)
+			visible.users = mergeAliases(aliased, visible.users ?? []);
 
 		for (const groupId of GROUP_ORDER) {
 			const entries = visible[groupId];
@@ -454,6 +487,14 @@ function createPalette(showDisclosures: boolean) {
 		pending = lanes.length;
 		failed = 0;
 
+		if (useAliases && (filter === "all" || filter === "users")) {
+			searchAliases(query).then((matches) => {
+				if (token !== requestId) return;
+				aliased = matches;
+				render();
+			});
+		}
+
 		for (const lane of lanes) {
 			const request =
 				lane === "items"
@@ -479,6 +520,7 @@ function createPalette(showDisclosures: boolean) {
 		clearTimeout(debounceTimer);
 		const token = ++requestId;
 		results = {};
+		aliased = [];
 		pending = 0;
 		failed = 0;
 		active = 0;
@@ -550,11 +592,14 @@ function createPalette(showDisclosures: boolean) {
 	};
 }
 
-export function initCommandPalette(showDisclosures: boolean): void {
+export function initCommandPalette(
+	showDisclosures: boolean,
+	useAliases: boolean,
+): void {
 	let palette: ReturnType<typeof createPalette> | null = null;
 
 	const open = () => {
-		palette ??= createPalette(showDisclosures);
+		palette ??= createPalette(showDisclosures, useAliases);
 		palette.open();
 	};
 

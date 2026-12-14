@@ -551,6 +551,15 @@ body:has(.kiln-palette[open]) {
 	font-size: 0.9rem;
 }
 
+:where(html[data-theme="winter"]) .kiln-pm {
+	--kiln-pm-bg: #fbfdff;
+	--kiln-pm-header-bg: #edf5fb;
+	--kiln-pm-inset: #e2eef8;
+	--kiln-pm-inset-text: #12304a;
+	--kiln-pm-border: #b1d1e8;
+	--kiln-pm-text: #12304a;
+}
+
 .kiln-pm.kiln-pm--expanded {
 	position: static;
 	z-index: auto;
@@ -1526,4 +1535,66 @@ a.kiln-pm-sender:hover {
 .kiln-pm-new--flush .kiln-pm-suggest {
 	left: 0;
 	right: 0;
+}
+
+html[data-theme="winter"] .nav-topbar .navbar-brand img {
+	filter: brightness(0) invert(1);
+}
+
+html[data-theme="winter"] :is(#kiln-about, #kiln-prefs, #kiln-changelog, #kiln-sync, #kiln-admin, #kiln-debug) .card {
+	margin-top: 1rem;
+}
+
+html[data-theme="winter"] :is(#kiln-about, #kiln-prefs, #kiln-changelog, #kiln-sync, #kiln-admin, #kiln-debug) .card.mb-2 {
+	margin-bottom: 0.75rem !important;
+}
+
+html[data-theme="winter"] :is(#kiln-about, #kiln-prefs, #kiln-changelog, #kiln-sync, #kiln-admin, #kiln-debug) .card .card {
+	margin-top: 0;
+}
+
+html[data-theme="winter"] .card.card.card:not(.card .card) > :is(.card-header, .card-body):first-child {
+	padding-top: 1.35rem !important;
+}
+
+html[data-theme="winter"] .card:not(.card .card):has(> .card-header[data-bs-toggle="collapse"]) {
+	position: relative;
+}
+
+html[data-theme="winter"] .card:not(.card .card):has(> .card-header[data-bs-toggle="collapse"])::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 0;
+	box-sizing: border-box;
+	pointer-events: none;
+	z-index: 5;
+	border-style: solid;
+	border-color: transparent;
+	border-width: 28px 34px 0 34px;
+	border-image: url(https://cdn.polytoria.com/static/snow-border-DXAq0fCs.webp) 50 50 0 50 / 28px 34px 0 34px round;
+	border-image-outset: 8px 3px 0 3px;
+}
+
+html[data-theme="winter"] :is(#home-pinnedWorlds, #home-news) .card:not(.card .card):not(.bg-transparent):not(.border-0):not(.shadow-none):not([class*="border-"]) {
+	position: relative;
+}
+
+html[data-theme="winter"] :is(#home-pinnedWorlds, #home-news) .card:not(.card .card):not(.bg-transparent):not(.border-0):not(.shadow-none):not([class*="border-"])::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 0;
+	box-sizing: border-box;
+	pointer-events: none;
+	z-index: 5;
+	border-style: solid;
+	border-color: transparent;
+	border-width: 28px 34px 0 34px;
+	border-image: url(https://cdn.polytoria.com/static/snow-border-DXAq0fCs.webp) 50 50 0 50 / 28px 34px 0 34px round;
+	border-image-outset: 8px 3px 0 3px;
 }

@@ -157,48 +157,52 @@ onMessage(
 		}),
 );
 
-onMessage("getOwnedAssetMap", ({ data: userId }) =>
-	handle(async () => {
-		const config = await withApi("public_api", "public");
-		const inventoryResult = await pullKVCache(
-			"inventory",
-			`${userId}-all`,
-			async () => {
-				const BATCH_LIMIT = 100;
-				const firstPage = await safeFetch(
-					`${config.resolvedUrls.public}users/${userId}/inventory?limit=${BATCH_LIMIT}&page=1`,
+export async function fetchOwnedAssetMap(
+	userId: number,
+): Promise<Record<number, { isLimited: boolean; serials: number[] }>> {
+	const config = await withApi("public_api", "public");
+	const inventoryResult = await pullKVCache(
+		"inventory",
+		`${userId}-all`,
+		async () => {
+			const BATCH_LIMIT = 100;
+			const firstPage = await safeFetch(
+				`${config.resolvedUrls.public}users/${userId}/inventory?limit=${BATCH_LIMIT}&page=1`,
+				Polytoria.InventoryApiSchema,
+			);
+
+			const finalResults = {
+				inventory: [...firstPage.inventory],
+				pages: firstPage.pages,
+				total: firstPage.total,
+			};
+
+			for (let page = 2; page <= firstPage.pages; page++) {
+				const res = await safeFetch(
+					`${config.resolvedUrls.public}users/${userId}/inventory?limit=${BATCH_LIMIT}&page=${page}`,
 					Polytoria.InventoryApiSchema,
 				);
+				finalResults.inventory.push(...res.inventory);
+			}
 
-				const finalResults = {
-					inventory: [...firstPage.inventory],
-					pages: firstPage.pages,
-					total: firstPage.total,
-				};
+			return finalResults;
+		},
+		5 * 60 * 1000,
+		false,
+	);
 
-				for (let page = 2; page <= firstPage.pages; page++) {
-					const res = await safeFetch(
-						`${config.resolvedUrls.public}users/${userId}/inventory?limit=${BATCH_LIMIT}&page=${page}`,
-						Polytoria.InventoryApiSchema,
-					);
-					finalResults.inventory.push(...res.inventory);
-				}
+	return inventoryResult.inventory.reduce(
+		(acc: any, inv: any) => {
+			acc[inv.asset.id] ??= { isLimited: inv.asset.isLimited, serials: [] };
+			if (inv.serial !== null) acc[inv.asset.id].serials.push(inv.serial);
+			return acc;
+		},
+		{} as Record<number, { isLimited: boolean; serials: number[] }>,
+	);
+}
 
-				return finalResults;
-			},
-			5 * 60 * 1000,
-			false,
-		);
-
-		return inventoryResult.inventory.reduce(
-			(acc: any, inv: any) => {
-				acc[inv.asset.id] ??= { isLimited: inv.asset.isLimited, serials: [] };
-				if (inv.serial !== null) acc[inv.asset.id].serials.push(inv.serial);
-				return acc;
-			},
-			{} as Record<number, { isLimited: boolean; serials: number[] }>,
-		);
-	}),
+onMessage("getOwnedAssetMap", ({ data: userId }) =>
+	handle(() => fetchOwnedAssetMap(userId)),
 );
 
 onMessage("getUserAvatar", ({ data: userId }) =>

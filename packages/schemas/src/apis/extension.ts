@@ -1,5 +1,29 @@
 import z from "zod";
 
+export const RecapEventConfigSchema = z.object({
+	slug: z.string(),
+	name: z.string(),
+	placeId: z.number(),
+	icon: z.string().regex(/^fa-[a-z0-9-]+$/),
+	accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+export type RecapEventConfig = z.infer<typeof RecapEventConfigSchema>;
+
+export const CurrentEventConfigSchema = z.object({
+	name: z.string(),
+	link: z.string().regex(/^(https:\/\/polytoria\.com\/|\/places\/)[^\s'"()\\]*$/),
+	backgroundUrl: z.string().regex(/^https:\/\/[^\s'"()\\]+$/),
+	description: z.string().optional(),
+	entityLabel: z.string().optional(),
+	slug: z.string().optional(),
+	backgroundGradient: z
+		.string()
+		.regex(/^(linear|radial|conic)-gradient\([^'"\\;{}]*\)$/)
+		.optional()
+		.catch(undefined),
+});
+export type CurrentEventConfig = z.infer<typeof CurrentEventConfigSchema>;
+
 export const ExtensionConfigSchema = z.object({
 	latestVersion: z.string(),
 	notices: z.array(
@@ -33,10 +57,13 @@ export const ExtensionConfigSchema = z.object({
 		maxProfileThemeStickers: z.number().positive().default(30),
 		maxProfileThemeNotes: z.number().positive().default(10),
 		maxTradeTemplateSlots: z.number().positive().default(3),
+		maxGroupMembers: z.number().positive().default(25),
 	}),
 	users: z.object({
 		generativeAI: z.array(z.number()),
 	}),
+	recapEvents: z.record(z.string(), z.array(RecapEventConfigSchema)).optional(),
+	currentEvent: CurrentEventConfigSchema.optional(),
 });
 export type ExtensionConfig = z.infer<typeof ExtensionConfigSchema>;
 
@@ -58,6 +85,23 @@ export const MetadataSchema = z.object({
 	}),
 });
 export type Metadata = z.infer<typeof MetadataSchema>;
+
+export const JollytoriaApi = z.object({
+	data: z.object({
+		slug: z.string(),
+		startsAt: z.iso.datetime(),
+		endsAt: z.iso.datetime(),
+		gifts: z.array(
+			z.object({
+				day: z.number().int(),
+				placeId: z.number().int(),
+				howTo: z.string(),
+				itemId: z.number().int().nullable(),
+			}),
+		),
+	}),
+});
+export type JollytoriaApi = z.infer<typeof JollytoriaApi>;
 
 export const CurrentSessionApi = z.object({
 	data: z.discriminatedUnion("state", [
@@ -529,12 +573,22 @@ export const PROFILE_AMBIENT_TYPES = [
 	"lights",
 	"ornaments",
 	"candycanes",
+	"starsofdavid",
+	"dreidels",
+	"gelt",
+	"menorah",
+	"fireworks",
+	"champagne",
+	"confetti",
+	"discoball",
+	"balldrop",
 ] as const;
 
 export const ProfileAmbient = z.object({
 	type: z.enum(PROFILE_AMBIENT_TYPES),
 	density: z.number(),
 	color: z.string().optional(),
+	side: z.enum(["left", "right"]).optional(),
 });
 export type ProfileAmbient = z.infer<typeof ProfileAmbient>;
 
@@ -545,6 +599,7 @@ export const ProfileCardStyle = z.object({
 	radius: z.number().optional(),
 	hover: z.enum(["none", "lift", "glow", "tilt"]).optional(),
 	liquidGlass: z.boolean().optional(),
+	snowHeaders: z.boolean().optional(),
 });
 export type ProfileCardStyle = z.infer<typeof ProfileCardStyle>;
 
@@ -562,6 +617,12 @@ export const ProfilePointerEffects = z.object({
 			"gifts",
 			"bells",
 			"snowflakes",
+			"gelt",
+			"dreidels",
+			"starsofdavid",
+			"fireworks",
+			"champagne",
+			"poppers",
 		])
 		.optional(),
 	trail: z
@@ -574,6 +635,10 @@ export const ProfilePointerEffects = z.object({
 			"leaves",
 			"snowflakes",
 			"lights",
+			"starsofdavid",
+			"flames",
+			"sparklers",
+			"champagne",
 		])
 		.optional(),
 	color: z.string().optional(),
@@ -784,6 +849,13 @@ export const ProfileVideo = z.object({
 });
 export type ProfileVideo = z.infer<typeof ProfileVideo>;
 
+export const ProfileMusicTrack = z.object({
+	id: z.string(),
+	assetId: z.number(),
+	title: z.string(),
+});
+export type ProfileMusicTrack = z.infer<typeof ProfileMusicTrack>;
+
 export const ProfileAvatarBackdrop = z.discriminatedUnion("type", [
 	z.object({
 		type: z.literal("gradient"),
@@ -821,6 +893,7 @@ const ProfileTheme = z.object({
 	stickers: z.array(ProfileSticker).nullable().optional(),
 	notes: z.array(ProfileNote).nullable().optional(),
 	videos: z.array(ProfileVideo).nullable().optional(),
+	music: z.array(ProfileMusicTrack).nullable().optional(),
 	cardStyle: ProfileCardStyle.nullable().optional(),
 	avatarBackdrop: ProfileAvatarBackdrop.nullable().optional(),
 	pointerEffects: ProfilePointerEffects.nullable().optional(),
@@ -925,6 +998,112 @@ export const EventItemsApi = z.object({
 	data: z.array(EventItem),
 });
 export type EventItemsApi = z.infer<typeof EventItemsApi>;
+
+export const EventOwnershipApi = z.object({
+	data: z.array(z.object({ slug: z.string(), itemIds: z.array(z.number()) })),
+});
+export type EventOwnershipApi = z.infer<typeof EventOwnershipApi>;
+
+export const KilnRecapUsageApi = z.object({
+	data: z.object({
+		year: z.number(),
+		memberSince: z.string().nullable(),
+		likesReceived: z.number(),
+		reviewsWritten: z.number(),
+		reviewReplies: z.number(),
+		messagesSent: z.number(),
+		worldsFavorited: z.number(),
+		outfitsSaved: z.number(),
+		themesCreated: z.number(),
+		achievementsPinned: z.number(),
+	}),
+});
+export type KilnRecapUsageApi = z.infer<typeof KilnRecapUsageApi>;
+
+const RecapCount = z.number().int().nonnegative();
+const RecapMs = z.number().nonnegative();
+const RecapDays = z.number().int().min(0).max(366);
+
+export const RecapSnapshotSchema = z.object({
+	version: z.number().int().positive(),
+	year: z.number().int().min(2024).max(2100),
+	generatedAt: z.iso.datetime(),
+	persona: z.string().min(1).max(40),
+	posts: z.object({
+		total: RecapCount,
+		forum: RecapCount,
+		forumThreads: RecapCount,
+		forumReplies: RecapCount,
+		feed: RecapCount,
+		feedPosts: RecapCount,
+		feedReplies: RecapCount,
+		activeDays: RecapDays,
+		longestStreak: RecapDays,
+		monthly: z.array(RecapCount).length(12),
+	}),
+	play: z.object({
+		playtimeMs: RecapMs,
+		sessions: RecapCount,
+		worldsPlayed: RecapCount,
+		worldsChecked: RecapCount,
+		newWorlds: RecapCount,
+		activeDays: RecapDays,
+		longestSessionMs: RecapMs,
+		favoriteHour: z.number().int().min(0).max(23).nullable(),
+		monthlyMs: z.array(RecapMs).length(12),
+		hourlyMs: z.array(RecapMs).length(24),
+		weekdayMs: z.array(RecapMs).length(7),
+		topWorlds: z
+			.array(
+				z.object({
+					placeId: z.number().int().positive(),
+					playtimeMs: RecapMs,
+					sessions: RecapCount,
+				}),
+			)
+			.max(5),
+	}),
+	activeDays: RecapDays,
+	activeStreak: RecapDays,
+	previousYear: z
+		.object({
+			posts: RecapCount.nullable(),
+			playtimeMs: RecapMs.nullable(),
+		})
+		.nullable(),
+	events: z
+		.array(
+			z.object({
+				slug: z.string().min(1).max(64),
+				playtimeMs: RecapMs,
+				sessions: RecapCount,
+				itemsOwned: RecapCount.nullable(),
+				itemsTotal: RecapCount.nullable(),
+			}),
+		)
+		.max(20),
+	ranks: z
+		.array(
+			z.object({
+				metric: z.string().min(1).max(32),
+				best: z.number().int().positive(),
+			}),
+		)
+		.max(20),
+	profile: z
+		.object({
+			nameChanges: RecapCount,
+			avatarChanges: RecapCount,
+			bioChanges: RecapCount,
+		})
+		.nullable(),
+	highlights: z.array(z.string().min(1).max(40)).max(20),
+	slides: z.array(z.string().min(1).max(80)).max(60),
+});
+export type RecapSnapshot = z.infer<typeof RecapSnapshotSchema>;
+
+export const RecapSnapshotSaveApi = z.object({ success: z.literal(true) });
+export type RecapSnapshotSaveApi = z.infer<typeof RecapSnapshotSaveApi>;
 
 const AvatarState = z.object({
 	useCharacter: z.boolean(),
@@ -1115,6 +1294,23 @@ export const MarkNotificationSeenApi = z.object({
 });
 export type MarkNotificationSeenApi = z.infer<typeof MarkNotificationSeenApi>;
 
+export const StateApi = z.object({
+	data: z.object({
+		notifications: z.array(KilnNotification),
+		messaging: z.object({
+			enabled: z.boolean(),
+			canMessage: z.boolean(),
+			unread: z.number(),
+			requests: z.number().default(0),
+			groupUnread: z.number().default(0),
+			groupInvites: z.number().default(0),
+			latestMessageId: z.number().default(0),
+			latestGroupMessageId: z.number().default(0),
+		}),
+	}),
+});
+export type StateApi = z.infer<typeof StateApi>;
+
 export const MESSAGE_REPORT_REASONS = [
 	"harassment",
 	"hate",
@@ -1209,7 +1405,6 @@ export type ReportDirectMessageApi = z.infer<typeof ReportDirectMessageApi>;
 
 export const MAX_GROUP_MESSAGE_LENGTH = 1000;
 export const MAX_GROUP_NAME_LENGTH = 50;
-export const MAX_GROUP_MEMBERS = 25;
 
 const GroupMessage = z.object({
 	id: z.number(),
