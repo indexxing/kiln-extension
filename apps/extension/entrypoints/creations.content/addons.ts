@@ -29,7 +29,6 @@ type AddonCapability = LibraryAddon["capabilities"][number];
 type MyAddon = Extension.MyAddonsApi["data"]["items"][number];
 
 const ADDON_CATEGORY = "addon";
-const MAX_PACKAGE_BYTES = 5 * 1024 * 1024;
 const SEARCH_DEBOUNCE_MS = 250;
 const NO_SESSION_MESSAGE =
 	"Link your Kiln account in Settings → Kiln → Sync to do this.";
@@ -942,6 +941,7 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 		required: true,
 	});
 	const thumbnailLimit = config?.limits.maxAddonThumbnailBytes ?? 524288;
+	const packageLimit = config?.limits.maxAddonPackageBytes ?? 5242880;
 	const thumbnailInput = el("input", {
 		type: "file",
 		class: "form-control",
@@ -1001,7 +1001,11 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 		{},
 		ineligible,
 		usage,
-		field("kiln-addon-file", "Addon file (.ptaddon, up to 5 MB)", fileInput),
+		field(
+			"kiln-addon-file",
+			`Addon file (.ptaddon, up to ${formatBytes(packageLimit)})`,
+			fileInput,
+		),
 		field("kiln-addon-name", "Name", nameInput),
 		field(
 			"kiln-addon-thumbnail",
@@ -1277,8 +1281,8 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 				message.textContent = "Choose a .ptaddon file.";
 				return;
 			}
-			if (file.size > MAX_PACKAGE_BYTES) {
-				message.textContent = "Addons can be at most 5 MB.";
+			if (file.size > packageLimit) {
+				message.textContent = `Addons can be at most ${formatBytes(packageLimit)}.`;
 				return;
 			}
 
@@ -1459,8 +1463,11 @@ export async function addonPublisher(userId: number, showDisclosures: boolean) {
 
 		if (!file.name.toLowerCase().endsWith(".ptaddon"))
 			return setStatus("Choose a .ptaddon file.", "danger");
-		if (file.size > MAX_PACKAGE_BYTES)
-			return setStatus("Addons can be at most 5 MB.", "danger");
+		if (file.size > packageLimit)
+			return setStatus(
+				`Addons can be at most ${formatBytes(packageLimit)}.`,
+				"danger",
+			);
 
 		const thumbnail = thumbnailInput.files?.[0];
 		if (thumbnail && thumbnail.size > thumbnailLimit)

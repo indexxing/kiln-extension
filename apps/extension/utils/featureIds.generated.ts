@@ -130,7 +130,8 @@ export const ALL_FEATURE_IDS = [
 	"improvedOfficialProfileThemes",
 	"recap",
 	"darkWinter",
-	"modelUploader"
+	"modelUploader",
+	"syncBlockedUsers"
 ] as const;
 
 export type FeatureId = (typeof ALL_FEATURE_IDS)[number];

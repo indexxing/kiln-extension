@@ -78,13 +78,7 @@ export function recapItemImage(item: { thumbnailUrl: string }): string {
 	return escapeHtml(safeHttpUrl(item.thumbnailUrl) || errorIcon);
 }
 
-function heroBackground(imageUrl: string): string {
-	return `background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('${imageUrl}') !important; background-size: cover !important; background-position: center 35% !important; overflow: hidden;`;
-}
-
-function heading(subtitle: string, title: string): string {
-	return `<h6 class="dash-ctitle2">${subtitle}</h6><h5 class="dash-ctitle">${title}</h5>`;
-}
+const BINDER_RINGS = `<svg class="kiln-recap-rings" viewBox="-8 -56 63 64" aria-hidden="true"><circle cx="0" cy="0" r="7"/><circle cx="16" cy="0" r="7"/><path class="is-back" d="M17 -52C24 -52 29 -43 31 -32M33 -52C40 -52 45 -43 47 -32"/><path d="M0 0L2 -30C3 -44 9 -52 17 -52M16 0L18 -30C19 -44 25 -52 33 -52"/></svg>`;
 
 export function recapWidgetHtml(
 	year: number,
@@ -92,29 +86,184 @@ export function recapWidgetHtml(
 	showDisclosure: string,
 ): string {
 	return `
-		${heading(`Your ${year} on Polytoria`, `${RECAP_NAME}${showDisclosure}`)}
-		<div class="card card-dash mcard mb-3" style="${heroBackground(imageUrl)}">
-			<div class="card-body py-4">
-				<h4 class="text-white text-shadow">Your ${year} Recap is ready</h4>
-				<p class="text-white text-shadow" data-kiln="recap-teaser">Find out what you were up to this year.</p>
-				<button type="button" class="btn btn-success btn-sm" data-kiln="recap-open"><i class="fas fa-play me-1"></i>Watch it</button>
-				<p class="text-white text-shadow small mt-2 mb-0 d-none" data-kiln="recap-error"></p>
+		<div class="kiln-recap-card position-relative mb-3">
+			${BINDER_RINGS.repeat(4)}
+			<div class="kiln-recap-card-head text-center text-uppercase fw-bold">The Kiln Recap${showDisclosure}</div>
+			<div class="kiln-recap-card-body">
+				<div class="row g-3 align-items-center">
+					<div class="col-md-6">
+						<img class="img-fluid rounded-3 w-100 kiln-recap-card-art" src="${escapeHtml(imageUrl)}" alt="">
+					</div>
+					<div class="col-md-6">
+						<h4 class="fw-bold mb-2">Your ${year} Recap</h4>
+						<p class="mb-3 kiln-recap-card-text">Your year on Polytoria, all wrapped up. Open it whenever you're ready.</p>
+						<button type="button" class="btn w-100 fw-bold stretched-link kiln-recap-card-btn" data-kiln="recap-open"><i class="fas fa-gift me-2"></i>Open</button>
+					</div>
+				</div>
+				<p class="alert alert-danger small py-2 mt-3 mb-0 d-none" data-kiln="recap-error"></p>
 			</div>
 		</div>
 	`;
 }
 
+export function openRecapUnwrap(year: number, imageUrl: string) {
+	if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+		return null;
+
+	const overlay = document.createElement("div");
+	overlay.className = "kiln-recap-unwrap";
+	overlay.setAttribute("role", "dialog");
+	overlay.setAttribute("aria-modal", "true");
+	overlay.setAttribute("aria-label", `Opening your ${year} ${RECAP_NAME}`);
+	overlay.innerHTML = `
+		<button type="button" class="btn btn-link text-white-50 text-decoration-none position-absolute top-0 end-0 m-3" data-kiln="unwrap-cancel">Cancel</button>
+		<div class="kiln-recap-gift" aria-hidden="true">
+			<div class="kiln-recap-gift-tile">
+				<div class="kiln-recap-gift-front">
+					<span class="kiln-recap-gift-ribbon is-vertical"></span>
+					<span class="kiln-recap-gift-ribbon is-horizontal"></span>
+					<svg class="kiln-recap-gift-bow" viewBox="0 0 120 90"><path d="M60 36C44 10 14 4 10 24S34 50 60 36Z"/><path d="M60 36C76 10 106 4 110 24S86 50 60 36Z"/><path d="M56 38L30 80l15-4 8 11 12-47Z"/><path d="M64 38l26 42-15-4-8 11-12-47Z"/><rect x="48" y="24" width="24" height="24" rx="7"/></svg>
+				</div>
+				<img class="kiln-recap-gift-back" src="${escapeHtml(imageUrl)}" alt="">
+			</div>
+		</div>
+		<h5 class="text-white fw-bold mb-0" role="status">Loading your ${year}...</h5>
+	`;
+
+	const started = performance.now();
+	let cancelled = false;
+	const wait = (ms: number) =>
+		new Promise<void>((resolve) => setTimeout(resolve, ms));
+	const onKey = (event: KeyboardEvent) => {
+		if (event.key === "Escape") cancel();
+	};
+	const cancel = () => {
+		cancelled = true;
+		document.removeEventListener("keydown", onKey, true);
+		overlay.remove();
+	};
+
+	const close = overlay.querySelector<HTMLButtonElement>(
+		'[data-kiln="unwrap-cancel"]',
+	)!;
+	close.addEventListener("click", cancel);
+	document.addEventListener("keydown", onKey, true);
+	document.body.appendChild(overlay);
+	close.focus({ preventScroll: true });
+
+	const expand = () => {
+		const tile = overlay.querySelector<HTMLElement>(".kiln-recap-gift-back")!;
+		const from = tile.getBoundingClientRect();
+		const full = window.innerWidth <= 520;
+		const width = full
+			? overlay.clientWidth
+			: Math.min(440, overlay.clientWidth);
+		const height = full
+			? overlay.clientHeight
+			: Math.min(820, overlay.clientHeight);
+
+		const frame = document.createElement("div");
+		frame.className = "kiln-recap-expand";
+		frame.innerHTML = `<img src="${escapeHtml(imageUrl)}" alt="">`;
+		Object.assign(frame.style, {
+			left: `${from.left}px`,
+			top: `${from.top}px`,
+			width: `${from.width}px`,
+			height: `${from.height}px`,
+		});
+		overlay.appendChild(frame);
+		frame.getBoundingClientRect();
+
+		overlay.classList.add("is-expanding");
+		Object.assign(frame.style, {
+			left: `${(overlay.clientWidth - width) / 2}px`,
+			top: `${(overlay.clientHeight - height) / 2}px`,
+			width: `${width}px`,
+			height: `${height}px`,
+		});
+	};
+
+	return {
+		isCancelled: () => cancelled,
+		async burst() {
+			await wait(Math.max(0, 1500 - (performance.now() - started)));
+			if (cancelled) return;
+			overlay.classList.add("is-open");
+			await wait(1050);
+			if (cancelled) return;
+			expand();
+			await wait(650);
+		},
+		dismiss() {
+			document.removeEventListener("keydown", onKey, true);
+			const reel = document.querySelector<HTMLElement>(".kiln-recap-reel");
+			if (reel) {
+				reel.style.animation = "none";
+				overlay.classList.add("is-handoff");
+			}
+			overlay.classList.add("is-leaving");
+			setTimeout(() => overlay.remove(), 850);
+		},
+	};
+}
+
 export function recapStyles(): string {
 	return `
+	.kiln-recap-card { max-width: 856px; margin: 26px auto 0; border-radius: 18px; background: linear-gradient(#643f41, #7c5b52); border-bottom: 4px solid #5a3c38; color: #fbe9e6; }
+	.kiln-recap-card-head { padding: 14px 70px; border-radius: 18px 18px 0 0; background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.035) 0 22px, transparent 22px 44px) #764c4e; color: #c0989a; }
+	.kiln-recap-card-body { margin: 0 10px 8px; padding: 18px; border: 3px solid #8f6763; border-top: 0; border-radius: 0 0 10px 10px; }
+	.kiln-recap-card h4 { color: #fbe9e6; }
+	.kiln-recap-card-text { color: #dcbab7; }
+	.kiln-recap-card-art { aspect-ratio: 16 / 9; object-fit: cover; }
+	.kiln-recap-card-btn, .kiln-recap-card-btn:hover, .kiln-recap-card-btn:focus-visible, .kiln-recap-card-btn:active, .kiln-recap-card-btn:disabled { position: static; padding: 10px; border: 0; color: #fff !important; background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 0 18px, transparent 18px 36px) #709f68 !important; }
+	.kiln-recap-card:hover .kiln-recap-card-btn:not(:disabled), .kiln-recap-card-btn:focus-visible { filter: brightness(1.1); }
+	.kiln-recap-rings { position: absolute; top: -24px; width: 63px; height: 64px; fill: none; stroke: #b37d7b; stroke-width: 6; stroke-linecap: round; pointer-events: none; }
+	.kiln-recap-rings circle { fill: #5a3839; stroke: none; }
+	.kiln-recap-rings .is-back { stroke: #8e605f; }
+	.kiln-recap-rings:nth-of-type(1) { left: 54px; }
+	.kiln-recap-rings:nth-of-type(2) { left: 115px; }
+	.kiln-recap-rings:nth-of-type(3) { right: 54px; transform: scaleX(-1); }
+	.kiln-recap-rings:nth-of-type(4) { right: 115px; transform: scaleX(-1); }
+	@media (max-width: 767px) { .kiln-recap-rings:nth-of-type(2n) { display: none; } .kiln-recap-rings:nth-of-type(1) { left: 14px; } .kiln-recap-rings:nth-of-type(3) { right: 14px; } }
+
+	.kiln-recap-unwrap { position: fixed; inset: 0; z-index: 100001; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: rgba(0, 0, 0, 0.9); animation: recapFade 0.25s ease both; }
+	.kiln-recap-unwrap.is-leaving { animation: none; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+	.kiln-recap-unwrap.is-leaving.is-handoff { background: transparent; transition: opacity 0.3s ease 0.5s; }
+	.kiln-recap-gift { width: min(320px, 80vw); aspect-ratio: 16 / 11; perspective: 900px; }
+	.kiln-recap-gift-tile { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: recapGiftWiggle 1.2s ease-in-out infinite; }
+	.kiln-recap-gift-front, .kiln-recap-gift-back { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+	.kiln-recap-gift-front { overflow: hidden; background: #a98583; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.15); }
+	.kiln-recap-gift-back { object-fit: cover; transform: rotateY(180deg); }
+	.kiln-recap-gift-ribbon { position: absolute; background: #ad5f5b; transition: transform 0.35s ease-in; }
+	.kiln-recap-gift-ribbon.is-vertical { top: 0; bottom: 0; left: calc(50% - 11px); width: 22px; }
+	.kiln-recap-gift-ribbon.is-horizontal { left: 0; right: 0; top: calc(50% - 11px); height: 22px; }
+	.kiln-recap-gift-bow { position: absolute; left: 50%; top: 50%; width: 120px; height: 90px; margin: -36px 0 0 -60px; fill: #ad5f5b; transition: transform 0.35s ease-in, opacity 0.35s ease-in; }
+	.kiln-recap-unwrap.is-open .kiln-recap-gift-ribbon.is-vertical { transform: translateY(-100%); }
+	.kiln-recap-unwrap.is-open .kiln-recap-gift-ribbon.is-horizontal { transform: translateX(100%); }
+	.kiln-recap-unwrap.is-open .kiln-recap-gift-bow { transform: translateY(60px) rotate(12deg); opacity: 0; }
+	.kiln-recap-unwrap.is-open .kiln-recap-gift-tile { animation: recapGiftFlip 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.3s both; }
+	.kiln-recap-expand { position: absolute; overflow: hidden; border-radius: 16px; background: #1a0b04; transition: left 0.6s cubic-bezier(0.7, 0, 0.2, 1), top 0.6s cubic-bezier(0.7, 0, 0.2, 1), width 0.6s cubic-bezier(0.7, 0, 0.2, 1), height 0.6s cubic-bezier(0.7, 0, 0.2, 1), border-radius 0.6s ease; }
+	.kiln-recap-expand img { width: 100%; height: 100%; object-fit: cover; transition: object-position 0.6s ease, filter 0.6s ease, transform 0.6s ease; }
+	.kiln-recap-unwrap.is-expanding .kiln-recap-expand { border-radius: var(--bs-border-radius-lg, 0.5rem); }
+	@media (max-width: 520px) { .kiln-recap-unwrap.is-expanding .kiln-recap-expand { border-radius: 0; } }
+	.kiln-recap-unwrap.is-expanding .kiln-recap-expand img { object-position: 72% center; filter: brightness(0.6); transform: scale(1.2) translate(2%, 1%); }
+	.kiln-recap-unwrap > h5, .kiln-recap-unwrap > .btn { transition: opacity 0.25s ease; }
+	.kiln-recap-unwrap.is-expanding > h5, .kiln-recap-unwrap.is-expanding > .btn { opacity: 0; }
+	.kiln-recap-unwrap.is-expanding .kiln-recap-gift { visibility: hidden; }
+	@keyframes recapGiftWiggle { 0%, 50%, 100% { transform: none; } 60% { transform: rotate(-3deg); } 70% { transform: rotate(3deg); } 80% { transform: rotate(-2deg); } 90% { transform: rotate(1deg); } }
+	@keyframes recapGiftFlip { to { transform: rotateY(180deg) scale(1.15); } }
+
 	.kiln-recap-reel { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.9); animation: recapFade 0.35s ease both; color: #fff; }
 	.kiln-recap-stage { position: relative; width: min(440px, 100vw); height: min(820px, 100dvh); border-radius: var(--bs-border-radius-lg, 0.5rem); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 	@media (max-width: 520px) { .kiln-recap-stage { width: 100vw; height: 100dvh; border-radius: 0; } }
-	.kiln-recap-progress { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 4px; z-index: 5; }
-	.kiln-recap-progress > div { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
-	.kiln-recap-progress > div > span { display: block; height: 100%; width: 0; background: #fff; }
-	.kiln-recap-progress > div.is-done > span { width: 100%; }
-	.kiln-recap-progress > div.is-current > span { animation: recapFill var(--dur, 6s) linear forwards; }
-	.kiln-recap-reel.is-paused .kiln-recap-progress > div.is-current > span { animation-play-state: paused; }
+	.kiln-recap-progress { position: absolute; top: 4px; left: 12px; right: 12px; display: flex; gap: 4px; z-index: 5; }
+	.kiln-recap-progress > button { flex: 1; min-width: 0; padding: 8px 0; border: 0; background: transparent; cursor: pointer; }
+	.kiln-recap-progress > button > span { display: block; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; transition: transform 0.15s ease; }
+	.kiln-recap-progress > button:hover > span, .kiln-recap-progress > button:focus-visible > span { transform: scaleY(2); background: rgba(255, 255, 255, 0.5); }
+	.kiln-recap-progress > button > span > span { display: block; height: 100%; width: 0; background: #fff; }
+	.kiln-recap-progress > button.is-done > span > span { width: 100%; }
+	.kiln-recap-progress > button.is-current > span > span { animation: recapFill var(--dur, 6s) linear forwards; }
+	.kiln-recap-reel.is-paused .kiln-recap-progress > button.is-current > span > span { animation-play-state: paused; }
 	.kiln-recap-reel-controls { position: absolute; top: 24px; right: 12px; z-index: 6; display: flex; gap: 6px; }
 	.kiln-recap-reel-controls button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.35); color: #fff; display: flex; align-items: center; justify-content: center; }
 	.kiln-recap-reel-brand { position: absolute; top: 30px; left: 16px; z-index: 6; font-weight: 700; }
@@ -190,54 +339,29 @@ export function recapStyles(): string {
 	.kiln-recap-event-stats b { font-size: 1.15rem; line-height: 1.2; }
 	.kiln-recap-event-stats small { font-size: 0.7rem; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.06em; }
 	.kiln-recap-loot-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
-	.kiln-recap-loot-bar { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-bottom: 10px; }
-	.kiln-recap-loot-bar span { display: block; height: 100%; width: var(--w); background: linear-gradient(90deg, #ea580c, #fbbf24); box-shadow: 0 0 10px #f97316; }
-	.kiln-recap-slide.is-active .kiln-recap-loot-bar span { animation: recapWiden 1.2s ease-out var(--bar-delay, 2.2s) both; }
-	.kiln-recap-loot-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-	.kiln-recap-loot { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px; background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.25); }
+	.kiln-recap-loot-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+	.kiln-recap-loot { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px; background: rgba(0, 0, 0, 0.22); color: rgba(255, 255, 255, 0.25); }
 	.kiln-recap-loot img { width: 100%; height: 100%; object-fit: contain; filter: grayscale(1); opacity: 0.3; }
-	.kiln-recap-loot.is-owned { background: radial-gradient(circle, rgba(251, 146, 60, 0.35), rgba(0, 0, 0, 0.5)); box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.6), 0 0 12px rgba(249, 115, 22, 0.45); color: #fdba74; }
+	.kiln-recap-loot.is-owned { background: #a98583; color: #3f2a35; }
 	.kiln-recap-loot.is-owned img, .kiln-recap-coin.is-owned img { filter: none; opacity: 1; }
-	.kiln-recap-slide.is-active .kiln-recap-loot { animation: recapPop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; animation-delay: var(--d, 0ms); }
+	.kiln-recap-panel { overflow: hidden; border-radius: 16px; background: #5c3d47; border-bottom: 4px solid #3f2a35; color: #fbe9e6; }
+	.kiln-recap-panel-head { padding: 12px 14px; background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.035) 0 22px, transparent 22px 44px) #72484f; color: #e3c3c0; }
+	.kiln-recap-panel-body { margin: 0 8px 7px; padding: 14px 12px; border: 3px solid #82585d; border-top: 0; border-radius: 0 0 10px 10px; }
+	.kiln-recap-panel .kiln-recap-event-stats { margin: 14px 0; }
+	.kiln-recap-panel .kiln-recap-event-stats div { border: 0; background: rgba(0, 0, 0, 0.22); }
+	.kiln-recap-areas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+	.kiln-recap-area { padding-top: 6px; border-top: 8px solid rgba(0, 0, 0, 0.3); font-size: 0.65rem; font-weight: 700; line-height: 1.15; text-align: center; opacity: 0.55; }
+	.kiln-recap-area.is-lit { border-top-color: #e08a3c; opacity: 1; }
+	.kiln-recap-loot, .kiln-recap-coin { cursor: pointer; transition: scale 0.15s ease; }
+	.kiln-recap-loot:hover, .kiln-recap-loot:focus-visible, .kiln-recap-coin:hover, .kiln-recap-coin:focus-visible { scale: 1.3; }
+	.kiln-recap-tip { position: absolute; z-index: 7; width: 168px; padding: 10px; border-radius: 14px; background: #5c3d47; border-bottom: 4px solid #3f2a35; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); color: #fbe9e6; text-align: center; text-shadow: none; line-height: 1.25; pointer-events: none; }
+	.kiln-recap-tip img, .kiln-recap-tip i { display: block; width: 120px; height: 120px; margin: 0 auto 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); object-fit: contain; font-size: 3rem; line-height: 120px; }
+	.kiln-recap-tip small { opacity: 0.7; }
 	.kiln-recap-full-set { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 999px; background: #f97316; color: #1c0a02; font-size: 0.85rem; font-weight: 900; }
 
 	.kiln-recap-event-art { position: absolute !important; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 40% 30%; transform-origin: 40% 32%; z-index: 0 !important; }
 	.kiln-recap-slide.is-active .kiln-recap-event-art { animation: recapCreep 10s ease-out both; }
-	.kiln-recap-flicker { position: absolute !important; inset: 0; z-index: 1 !important; pointer-events: none; }
-	.kiln-recap-flicker::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 40% 32%, rgba(255, 140, 30, 0.45), transparent 28%); mix-blend-mode: screen; animation: recapFlicker 2.8s infinite; }
-	.kiln-recap-flicker::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 6, 4, 0.2) 0%, rgba(11, 6, 4, 0) 22%, rgba(11, 6, 4, 0.75) 48%, #0b0604 72%); }
-	.kiln-recap-fog { position: absolute !important; left: -50%; right: -50%; bottom: 18%; height: 45%; z-index: 1 !important; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
-	.kiln-recap-fog span { position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 60%, rgba(170, 180, 200, 0.2), transparent 60%), radial-gradient(ellipse at 75% 40%, rgba(170, 180, 200, 0.15), transparent 55%); animation: recapDrift 18s linear infinite alternate; }
-	.kiln-recap-fog span:nth-child(2) { opacity: 0.8; animation-duration: 26s; animation-direction: alternate-reverse; }
-	.kiln-recap-embers { position: absolute !important; inset: 0; z-index: 1 !important; pointer-events: none; overflow: hidden; }
-	.kiln-recap-embers span { position: absolute; bottom: -5%; border-radius: 50%; background: #ffb347; box-shadow: 0 0 8px 2px rgba(255, 120, 20, 0.8); animation: recapEmber linear infinite; }
-	.kiln-recap-slide.is-active .kiln-recap-samhaven-art { animation: recapCreep 11s ease-out both, recapRekindle 1.1s ease-out 1.7s both; }
-	.kiln-recap-ember-layer { position: absolute !important; inset: 0; z-index: 1 !important; pointer-events: none; }
-	.kiln-recap-slide.is-active .kiln-recap-after-ignite { animation: recapFade 1s ease 1.7s both; }
-	.kiln-recap-samhaven-ignite { position: absolute !important; inset: 0; z-index: 1 !important; pointer-events: none; background: radial-gradient(circle at 40% 32%, #fff7ed 0%, #fdba74 12%, rgba(249, 115, 22, 0.75) 26%, rgba(234, 88, 12, 0) 52%); mix-blend-mode: screen; transform-origin: 40% 32%; opacity: 0; }
-	.kiln-recap-slide.is-active .kiln-recap-samhaven-ignite { animation: recapIgnite 1.6s ease-out 1.15s both; }
-	.kiln-recap-samhaven-prologue { position: absolute !important; left: 28px; right: 28px; top: 54%; z-index: 3 !important; text-align: center; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 1.35rem; line-height: 1.35; color: #e7e5e4; text-shadow: 0 2px 12px #000; opacity: 0; pointer-events: none; }
-	.kiln-recap-samhaven-prologue p { margin: 0 0 10px; }
-	.kiln-recap-slide.is-active .kiln-recap-samhaven-prologue { animation: recapPrologue 2.6s ease both; }
-	.kiln-recap-slide.is-active .kiln-recap-samhaven-prologue p { animation: recapRise 0.8s ease both; animation-delay: var(--d, 0ms); }
-	.kiln-recap-spirit { margin: 0 0 14px; }
-	.kiln-recap-spirit-caption { font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; color: #fed7aa; }
-	.kiln-recap-spirit-caption b { color: #fff7ed; }
-	.kiln-recap-lanterns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-	.kiln-recap-lantern { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
-	.kiln-recap-lantern i { font-size: 1.7rem; color: #44403c; }
-	.kiln-recap-lantern span { font-size: 0.62rem; font-weight: 700; line-height: 1.1; text-align: center; color: rgba(255, 255, 255, 0.45); }
-	.kiln-recap-lantern.is-lit { background: radial-gradient(circle at 50% 35%, rgba(251, 146, 60, 0.4), rgba(0, 0, 0, 0.45) 70%); box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.55), 0 0 14px rgba(249, 115, 22, 0.4); }
-	.kiln-recap-lantern.is-lit i { color: #fb923c; text-shadow: 0 0 10px #f97316, 0 0 22px rgba(234, 88, 12, 0.8); }
-	.kiln-recap-lantern.is-lit span { color: #fed7aa; }
-	.kiln-recap-slide.is-active .kiln-recap-lantern { animation: recapPop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; animation-delay: var(--p, 0ms); }
-	.kiln-recap-slide.is-active .kiln-recap-lantern.is-lit i { animation: recapLanternLight 0.7s ease-out var(--d) both, recapLanternFlicker 2.4s ease-in-out calc(var(--d) + 0.7s) infinite; }
-	@keyframes recapRekindle { from { filter: grayscale(1) brightness(0.4) contrast(1.15); } 30% { filter: grayscale(0.4) brightness(1.3) saturate(1.3); } to { filter: none; } }
-	@keyframes recapIgnite { 0% { opacity: 0; transform: scale(0.4); } 10% { opacity: 0.45; } 16% { opacity: 0.05; } 24% { opacity: 0.6; } 30% { opacity: 0.1; } 40% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(2.2); } }
-	@keyframes recapPrologue { 0% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
-	@keyframes recapLanternLight { from { color: #44403c; text-shadow: none; transform: scale(1); } 45% { color: #fff7ed; text-shadow: 0 0 18px #fdba74, 0 0 36px #f97316; transform: scale(1.4); } to { color: #fb923c; text-shadow: 0 0 10px #f97316, 0 0 22px rgba(234, 88, 12, 0.8); transform: none; } }
-	@keyframes recapLanternFlicker { 0%, 100% { opacity: 1; } 40% { opacity: 0.82; } 55% { opacity: 1; } 70% { opacity: 0.9; } }
-	.kiln-recap-halloween-title { margin: 4px 0 14px; font-size: clamp(2rem, 9vw, 2.8rem); font-weight: 900; line-height: 1.05; color: #fff7ed; text-shadow: 0 0 18px rgba(251, 146, 60, 0.85), 0 0 42px rgba(234, 88, 12, 0.55); }
+	.kiln-recap-halloween { text-shadow: none; }
 
 	.kiln-recap-sea { position: absolute !important; inset: 0; z-index: 0 !important; pointer-events: none; overflow: hidden; }
 	.kiln-recap-wave { position: absolute; left: -10%; width: 120%; height: calc(90px + var(--i) * 20px); bottom: calc(var(--i) * -18px); fill: rgba(56, 189, 248, calc(0.16 + var(--i) * 0.12)); animation: recapSway calc(7s + var(--i) * 3s) ease-in-out infinite alternate; }
@@ -263,8 +387,6 @@ export function recapStyles(): string {
 	.kiln-recap-treasure .kiln-recap-full-set { background: #fbbf24; color: #451a03; }
 
 	@keyframes recapCreep { from { transform: scale(1.25); filter: brightness(0.35); } to { transform: scale(1.04); filter: brightness(0.95); } }
-	@keyframes recapFlicker { 0%, 100% { opacity: 0.9; } 18% { opacity: 0.6; } 21% { opacity: 1; } 48% { opacity: 0.75; } 52% { opacity: 0.95; } 78% { opacity: 0.7; } }
-	@keyframes recapDrift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
 	@keyframes recapEmber { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 10% { opacity: 1; } 80% { opacity: 0.8; } 100% { transform: translate3d(var(--drift, 0px), -90vh, 0); opacity: 0; } }
 	@keyframes recapSway { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
 	@keyframes recapReveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -287,43 +409,40 @@ export function recapStyles(): string {
 	@keyframes recapFall { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(var(--drift, 20px), 120vh, 0) rotate(240deg); } }
 	@keyframes recapRiseUp { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--drift, 20px), -110vh, 0); } }
 
-	.kiln-recap-forge-flash { position: absolute !important; inset: 0; z-index: 3 !important; pointer-events: none; background: radial-gradient(circle at 50% 70%, #fff7ed 0%, #fdba74 30%, rgba(234, 88, 12, 0.6) 60%, rgba(124, 45, 18, 0) 100%); opacity: 0; mix-blend-mode: screen; }
+	.kiln-recap-forge-flash { position: absolute !important; inset: 0; z-index: 3 !important; pointer-events: none; background: radial-gradient(circle at 50% 56%, #fff7ed 0%, #fdba74 30%, rgba(234, 88, 12, 0.6) 60%, rgba(124, 45, 18, 0) 100%); opacity: 0; mix-blend-mode: screen; }
 	.kiln-recap-slide.is-active .kiln-recap-forge-flash { animation: recapForgeFlash 1.1s ease-out 0.98s both; }
 	.kiln-recap-inferno { position: absolute !important; inset: 0; z-index: 1 !important; pointer-events: none; overflow: hidden; }
 	.kiln-recap-slide.is-active .kiln-recap-inferno, .kiln-recap-slide.is-active .kiln-recap-inferno-body { animation: recapRumble 1s linear both, recapShake 0.6s linear 1s both; }
 	.kiln-recap-inferno-heat { position: absolute; left: -20%; right: -20%; bottom: -10%; height: 55%; background: radial-gradient(ellipse at 50% 100%, rgba(253, 186, 116, 0.85) 0%, rgba(234, 88, 12, 0.55) 35%, rgba(124, 45, 18, 0) 70%); transform-origin: 50% 100%; }
-	.kiln-recap-slide.is-active .kiln-recap-inferno-heat { animation: recapHeatCharge 1s ease-in both, recapHeatPulse 2.2s ease-in-out 1.2s infinite; }
-	.kiln-recap-inferno-core { position: absolute; left: 50%; top: 70%; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 247, 237, 0.9) 0%, rgba(251, 146, 60, 0.55) 25%, rgba(234, 88, 12, 0.2) 50%, rgba(234, 88, 12, 0) 70%); opacity: 0.5; }
-	.kiln-recap-slide.is-active .kiln-recap-inferno-core { animation: recapCoreCharge 1.8s ease-out both, recapForgePulse 2.4s ease-in-out 1.8s infinite; }
-	.kiln-recap-inferno-flame { position: absolute; left: 3%; right: 3%; top: 7%; bottom: 2%; width: 94%; height: 91%; overflow: visible; transform-origin: 50% 100%; }
+	.kiln-recap-slide.is-active .kiln-recap-inferno-heat { animation: recapHeatCharge 1s ease-in both, recapHeatOut 1.4s ease 2.2s forwards; }
+	.kiln-recap-inferno-core { position: absolute; left: 50%; top: 56%; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 247, 237, 0.9) 0%, rgba(251, 146, 60, 0.55) 25%, rgba(234, 88, 12, 0.2) 50%, rgba(234, 88, 12, 0) 70%); opacity: 0.5; }
+	.kiln-recap-slide.is-active .kiln-recap-inferno-core { animation: recapCoreCharge 1.8s ease-out both, recapFlameOut 1.4s ease 2.2s forwards; }
+	.kiln-recap-inferno-flame { position: absolute; left: 50%; top: 50%; height: 46%; aspect-ratio: 230 / 300; translate: -50% -50%; overflow: visible; transform-origin: 50% 100%; }
 	.kiln-recap-inferno-flame path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 	.kiln-recap-inferno-flame .is-fill { fill: url(#kilnInfernoFill); stroke: none; }
 	.kiln-recap-inferno-flame .is-glow { stroke: #f97316; stroke-width: 46px; opacity: 0.45; filter: blur(14px); }
 	.kiln-recap-inferno-flame .is-line { stroke: #eb8838; stroke-width: 18px; filter: drop-shadow(0 0 8px #fb923c) drop-shadow(0 0 24px #ea580c); }
-	.kiln-recap-slide.is-active .kiln-recap-inferno-flame { animation: recapErupt 0.9s cubic-bezier(0.2, 1.5, 0.35, 1) 1s both, recapInfernoFlicker 1.4s ease-in-out 1.9s infinite; }
+	.kiln-recap-slide.is-active .kiln-recap-inferno-flame { animation: recapErupt 0.9s cubic-bezier(0.2, 1.5, 0.35, 1) 1s both, recapFlameOut 1.4s ease 2.2s forwards; }
 	.kiln-recap-slide.is-active .kiln-recap-inferno-flame .is-line { animation: recapLineHot 1.4s ease-out 1s both; }
-	.kiln-recap-slide.is-active .kiln-recap-inferno-flame .is-fill { animation: recapFillFlicker 0.9s ease-in-out 1.9s infinite alternate; }
-	.kiln-recap-inferno-burst { position: absolute; left: 50%; top: 70%; }
+	.kiln-recap-inferno-burst { position: absolute; left: 50%; top: 56%; }
 	.kiln-recap-inferno-ring { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; border: 8px solid #fed7aa; box-shadow: 0 0 30px #f97316, inset 0 0 22px #f97316; opacity: 0; }
-	.kiln-recap-slide.is-active .kiln-recap-inferno-ring { animation: recapInfernoRing 1.1s cubic-bezier(0.1, 0.7, 0.3, 1) var(--d, 1000ms) both; }
+	.kiln-recap-slide.is-active .kiln-recap-inferno-ring { animation: recapInfernoRing 1.1s cubic-bezier(0.1, 0.7, 0.3, 1) var(--d, 1000ms) forwards; }
 	.kiln-recap-inferno-burst i, .kiln-recap-inferno-burst b { position: absolute; left: 0; top: 0; opacity: 0; transform: rotate(var(--a)) translateY(0); }
 	.kiln-recap-inferno-burst i { height: 34px; margin: -17px 0 0 -2px; border-radius: 4px; background: linear-gradient(#fff7ed, #fb923c 40%, rgba(234, 88, 12, 0)); box-shadow: 0 0 10px #fb923c; }
 	.kiln-recap-inferno-burst b { margin: -0.6em 0 0 -0.45em; color: #fdba74; text-shadow: 0 0 14px #ea580c, 0 0 4px #fff7ed; }
-	.kiln-recap-slide.is-active .kiln-recap-inferno-burst i { animation: recapForgeSpark 1s cubic-bezier(0.1, 0.8, 0.3, 1) var(--d) both; }
-	.kiln-recap-slide.is-active .kiln-recap-inferno-burst b { animation: recapForgeFlame 1.4s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) both; }
+	.kiln-recap-slide.is-active .kiln-recap-inferno-burst i { animation: recapForgeSpark 1s cubic-bezier(0.1, 0.8, 0.3, 1) var(--d) forwards; }
+	.kiln-recap-slide.is-active .kiln-recap-inferno-burst b { animation: recapForgeFlame 1.4s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) forwards; }
 	.kiln-recap-inferno-embers i { position: absolute; bottom: -10px; border-radius: 50%; background: #fed7aa; box-shadow: 0 0 6px #fb923c, 0 0 12px #ea580c; opacity: 0; }
 	.kiln-recap-slide.is-active .kiln-recap-inferno-embers i { animation-name: recapEmber; animation-timing-function: ease-out; animation-iteration-count: infinite; }
-	.kiln-recap-inferno-body { margin-top: auto; padding: 0 22px 6%; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 18px rgba(67, 20, 7, 0.9); }
+	.kiln-recap-inferno-body { padding: 0 22px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 18px rgba(67, 20, 7, 0.9); }
 	.kiln-recap-inferno-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; }
 	@keyframes recapRumble { 0%, 100% { transform: none; } 10% { transform: translate(-1px, 1px); } 20% { transform: translate(1px, -1px); } 30% { transform: translate(-2px, 0); } 40% { transform: translate(2px, 1px); } 50% { transform: translate(-2px, -2px); } 60% { transform: translate(3px, 1px); } 70% { transform: translate(-3px, 2px); } 80% { transform: translate(3px, -2px); } 90% { transform: translate(-4px, 1px); } }
+	@keyframes recapFlameOut { to { opacity: 0; } }
+	@keyframes recapHeatOut { to { opacity: 0.35; } }
 	@keyframes recapHeatCharge { from { opacity: 0.2; transform: scaleY(0.35); } to { opacity: 1; transform: scaleY(1.1); } }
-	@keyframes recapHeatPulse { 0%, 100% { opacity: 0.85; transform: none; } 50% { opacity: 1; transform: scaleY(1.08); } }
 	@keyframes recapCoreCharge { 0% { opacity: 0; transform: scale(0.05); } 50% { opacity: 0.9; transform: scale(0.22); } 58% { opacity: 1; transform: scale(2.2); } 100% { opacity: 0.5; transform: none; } }
-	@keyframes recapForgePulse { 0%, 100% { opacity: 0.5; transform: none; } 50% { opacity: 0.75; transform: scale(1.1); } }
 	@keyframes recapErupt { from { opacity: 0; transform: scale(0.35, 0.05); } 15% { opacity: 1; } 55% { transform: scale(1.06, 1.12); } to { opacity: 1; transform: none; } }
-	@keyframes recapInfernoFlicker { 0%, 100% { transform: none; } 25% { transform: scale(1.015, 0.985) skewX(-0.6deg); } 50% { transform: scale(0.99, 1.025) skewX(0.5deg); } 75% { transform: scale(1.01, 0.995) skewX(-0.3deg); } }
 	@keyframes recapLineHot { from { stroke: #fff7ed; stroke-width: 30px; } to { stroke: #eb8838; stroke-width: 18px; } }
-	@keyframes recapFillFlicker { from { opacity: 0.7; } to { opacity: 1; } }
 	@keyframes recapInfernoRing { from { opacity: 1; transform: scale(0.3); border-width: 14px; } to { opacity: 0; transform: scale(8); border-width: 1px; } }
 	@keyframes recapForgeSpark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(-20px) scaleY(0.4); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scaleY(1); } }
 	@keyframes recapForgeFlame { 0% { opacity: 1; transform: rotate(var(--a)) translateY(-10px) scale(0.3); } 50% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1.3); } }
@@ -333,7 +452,7 @@ export function recapStyles(): string {
 	@media (prefers-reduced-motion: reduce) {
 		.kiln-recap-slide [data-a] { opacity: 1 !important; }
 		.kiln-recap-slide, .kiln-recap-slide * { animation: none !important; transition: none !important; }
-		.kiln-recap-particles, .kiln-recap-embers, .kiln-recap-samhaven-prologue { display: none !important; }
+		.kiln-recap-particles, .kiln-recap-inferno-flame { display: none !important; }
 	}
 	`;
 }

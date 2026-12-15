@@ -32,10 +32,12 @@ import {
 	applyProfileExtras,
 	clearProfileExtras,
 	extrasFromTheme,
+	setProfileMediaLimits,
 } from "@/utils/profileThemeExtras";
 import {
 	_glbExportAnimations,
 	_savedThemes,
+	_userAliases,
 	_userNotes,
 	preferences,
 } from "@/utils/storage";
@@ -1521,6 +1523,25 @@ export async function userAliases(
 				currentAlias: aliases[userId],
 			});
 		});
+
+		if (aliases[userId]) {
+			const removeAliasItem = document.createElement("a");
+			removeAliasItem.classList = "dropdown-item text-danger";
+			removeAliasItem.href = "#";
+			removeAliasItem.innerHTML = `
+    <i class="fa-duotone fa-trash"></i>
+	(Kiln) Remove Alias
+    `;
+			dropdown.appendChild(removeAliasItem);
+
+			removeAliasItem.addEventListener("click", async (e) => {
+				e.preventDefault();
+				const stored = await _userAliases.getValue();
+				delete stored[userId];
+				await _userAliases.setValue(stored);
+				window.location.reload();
+			});
+		}
 	}
 
 	if (aliases[userId]) {
@@ -2235,6 +2256,9 @@ export async function customProfileThemes(
 	if (!isOwnProfile && prefs.hideInaccessible !== false && theme.inaccessible)
 		return;
 
+	const config = await getConfig().catch(() => null);
+	if (config) setProfileMediaLimits(config.limits);
+
 	const preferredTheme = withThemePreferences(theme, targetPrefs);
 	if (profileThemeEditorOpen || creationsPageOpen || forumPostsPageOpen) {
 		activeProfileTheme = preferredTheme;
@@ -2244,7 +2268,6 @@ export async function customProfileThemes(
 	if (!isOwnProfile) addReportThemeItem(targetUserId);
 
 	if (!isOwnProfile) {
-		const config = await getConfig().catch(() => null);
 		if (getFlag(config?.flags, "features.customProfileThemes.useThisTheme"))
 			addUseThisThemeItem(targetUserId, theme);
 	}

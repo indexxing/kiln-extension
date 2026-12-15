@@ -25,9 +25,20 @@ type Side = "yours" | "theirs";
 
 const CDN_PREFIX = "https://cdn.polytoria.com/";
 
-const SIDES: Record<Side, { inventory: string; selected: string }> = {
-	yours: { inventory: "#user-items", selected: "#trade-user-items" },
-	theirs: { inventory: "#other-items", selected: "#trade-other-items" },
+const SIDES: Record<
+	Side,
+	{ inventory: string; selected: string; bricks: string }
+> = {
+	yours: {
+		inventory: "#user-items",
+		selected: "#trade-user-items",
+		bricks: "user-bricks",
+	},
+	theirs: {
+		inventory: "#other-items",
+		selected: "#trade-other-items",
+		bricks: "other-bricks",
+	},
 };
 
 function cardHash(card: Element): string {
@@ -77,6 +88,47 @@ function captureSide(side: Side): TradeTemplateItem[] {
 	return items;
 }
 
+function captureBricks(side: Side): number {
+	const { bricks } = SIDES[side];
+	const container = document.getElementById(bricks);
+	if (!container || container.classList.contains("d-none")) return 0;
+	const text = document.getElementById(`${bricks}-value`)?.textContent ?? "";
+	return Number(text.replace(/\D/g, "")) || 0;
+}
+
+function brickInput(): HTMLInputElement | null {
+	return (
+		[...document.querySelectorAll<HTMLInputElement>(".swal2-popup input")].find(
+			(input) =>
+				["number", "text"].includes(input.type) && input.offsetParent !== null,
+		) ?? null
+	);
+}
+
+async function pollFor<T>(find: () => T | null): Promise<T | null> {
+	for (let attempt = 0; attempt < 40; attempt++) {
+		const found = find();
+		if (found) return found;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	return null;
+}
+
+async function applyBricks(side: Side, amount: number): Promise<boolean> {
+	if (captureBricks(side) === amount) return true;
+	const button = document.getElementById(`${SIDES[side].bricks}-button`);
+	if (!button || button.classList.contains("d-none")) return true;
+	button.click();
+
+	const input = await pollFor(brickInput);
+	if (!input) return false;
+	input.value = String(amount);
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+	document.querySelector<HTMLButtonElement>(".swal2-confirm")?.click();
+
+	return !!(await pollFor(() => (brickInput() ? null : true)));
+}
+
 function availableCopies(side: Side, hash: string): HTMLElement[] {
 	return inventoryCards(side)
 		.filter(
@@ -92,8 +144,11 @@ function availableCopies(side: Side, hash: string): HTMLElement[] {
 }
 
 function summarize(template: TradeTemplate): string {
-	const count = (n: number) => `${n} item${n === 1 ? "" : "s"}`;
-	return `${count(template.yours.length)} for ${count(template.theirs.length)}`;
+	const side = (items: number, bricks = 0) => {
+		const count = `${items} item${items === 1 ? "" : "s"}`;
+		return bricks ? `${count} + ${bricks.toLocaleString()} bricks` : count;
+	};
+	return `${side(template.yours.length, template.yoursBricks)} for ${side(template.theirs.length, template.theirsBricks)}`;
 }
 
 function thumbnails(items: TradeTemplateItem[]): HTMLElement {
@@ -143,6 +198,12 @@ async function applyTemplate(template: TradeTemplate) {
 		clicked.add(key);
 		card.click();
 	});
+
+	for (const side of ["yours", "theirs"] as const) {
+		const amount =
+			side === "yours" ? template.yoursBricks : template.theirsBricks;
+		if (amount && !(await applyBricks(side, amount))) return;
+	}
 }
 
 export async function tradeTemplates() {
@@ -208,7 +269,12 @@ export async function tradeTemplates() {
 				}
 				const next = [...(await _tradeTemplates.getValue())];
 				while (next.length < slotCount) next.push(null);
-				next[slot] = { yours, theirs };
+				next[slot] = {
+					yours,
+					theirs,
+					yoursBricks: captureBricks("yours"),
+					theirsBricks: captureBricks("theirs"),
+				};
 				await _tradeTemplates.setValue(next);
 				render();
 			});

@@ -17,13 +17,12 @@
 import { Polytoria } from "@kiln/schemas";
 import { pageFetch } from "@/utils/pageFetch";
 import { _reportedOutfits } from "@/utils/storage";
-import { getApiSession } from "@/utils/utilities";
+import { getApiSession, getConfig } from "@/utils/utilities";
 
 const CRAWL_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const REUPLOAD_MS = 7 * 24 * 60 * 60 * 1000;
 const CLAIM_MS = 2 * 60 * 1000;
 
-const MAX_OUTFITS = 100;
 const MAX_PAGES = 20;
 
 type SyncedOutfit = { id: number; name: string; thumbnail: string };
@@ -50,7 +49,8 @@ async function crawlOutfits(): Promise<SyncedOutfit[]> {
 		await new Promise((resolve) => setTimeout(resolve, 250));
 	}
 
-	return outfits.slice(0, MAX_OUTFITS);
+	const { limits } = await getConfig();
+	return outfits.slice(0, limits.maxPublicOutfits);
 }
 
 async function signatureOf(outfits: SyncedOutfit[]): Promise<string> {

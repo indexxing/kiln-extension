@@ -17,6 +17,7 @@
 import errorIcon from "@/assets/error.svg";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
+import { searchUnblockedUsers } from "@/utils/polytoriaBlocks";
 import type { CurrencyCode, FormattedHoarder } from "@/utils/types";
 import {
 	applyKilnDisclosureTitle,
@@ -719,7 +720,7 @@ export async function nftItems(userId: number, showDisclosures: boolean) {
 					<span class="form-check-label" style="font-size: 0.85rem; color: #fff;">All serials (including future copies)</span>
 				</label>
 			</div>
-			<div id="p-nft-serials" style="max-height: 180px; overflow-y: auto; border: 1px solid #333; border-radius: 8px; padding: 8px; margin-bottom: 10px;">
+			<div id="p-nft-serials" style="max-height: 180px; overflow-y: auto; border: 1px solid var(--kiln-modal-border, #333); border-radius: 8px; padding: 8px; margin-bottom: 10px;">
 				${serials
 					.map(
 						(s) => `
@@ -1053,7 +1054,7 @@ export async function ownerCheck(showDisclosures: boolean) {
 
 		debounceTimer = setTimeout(async () => {
 			const thisRequest = ++requestId;
-			const searchResult = await sendMessage("searchUsersByActivity", query);
+			const searchResult = await searchUnblockedUsers(query);
 			if (thisRequest !== requestId) return;
 
 			if (!searchResult.ok || searchResult.data.length === 0) {

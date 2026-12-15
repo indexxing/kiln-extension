@@ -11,7 +11,9 @@ export type RecapEventConfig = z.infer<typeof RecapEventConfigSchema>;
 
 export const CurrentEventConfigSchema = z.object({
 	name: z.string(),
-	link: z.string().regex(/^(https:\/\/polytoria\.com\/|\/places\/)[^\s'"()\\]*$/),
+	link: z
+		.string()
+		.regex(/^(https:\/\/polytoria\.com\/|\/places\/)[^\s'"()\\]*$/),
 	backgroundUrl: z.string().regex(/^https:\/\/[^\s'"()\\]+$/),
 	description: z.string().optional(),
 	entityLabel: z.string().optional(),
@@ -57,7 +59,19 @@ export const ExtensionConfigSchema = z.object({
 		maxProfileThemeStickers: z.number().positive().default(30),
 		maxProfileThemeNotes: z.number().positive().default(10),
 		maxTradeTemplateSlots: z.number().positive().default(3),
-		maxGroupMembers: z.number().positive().default(25),
+		maxGroupMembers: z.number().positive().default(50),
+		maxAddonPackageBytes: z.number().positive().default(5242880),
+		maxModelBytes: z.number().positive().default(41943040),
+		maxProfileThemeVideos: z.number().positive().default(2),
+		maxProfileThemeMusicTracks: z.number().positive().default(20),
+		maxOutfits: z.number().positive().default(50),
+		maxPublicOutfits: z.number().positive().default(100),
+		maxGroupsPerUser: z.number().positive().default(50),
+		maxPendingGroupInvites: z.number().positive().default(20),
+		maxAddonInstalls: z.number().positive().default(10),
+		maxDirectMessageLength: z.number().positive().default(1000),
+		maxGroupMessageLength: z.number().positive().default(1000),
+		maxSyncedBlocks: z.number().positive().default(5000),
 	}),
 	users: z.object({
 		generativeAI: z.array(z.number()),
@@ -1322,8 +1336,6 @@ export const MESSAGE_REPORT_REASONS = [
 ] as const;
 export type MessageReportReason = (typeof MESSAGE_REPORT_REASONS)[number];
 
-export const MAX_DIRECT_MESSAGE_LENGTH = 1000;
-
 const DirectMessage = z.object({
 	id: z.number(),
 	senderId: z.number(),
@@ -1403,7 +1415,6 @@ export const ReportDirectMessageApi = z.object({
 });
 export type ReportDirectMessageApi = z.infer<typeof ReportDirectMessageApi>;
 
-export const MAX_GROUP_MESSAGE_LENGTH = 1000;
 export const MAX_GROUP_NAME_LENGTH = 50;
 
 const GroupMessage = z.object({

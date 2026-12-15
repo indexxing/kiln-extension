@@ -288,6 +288,11 @@ export interface ProtocolMap {
 		outfits: { id: number; name: string; thumbnail: string }[];
 	}): Promise<Result<{ success: boolean }>>;
 	clearPublicOutfits(userId: number): Promise<Result<{ success: boolean }>>;
+	syncPolytoriaBlocks(data: {
+		userId: number;
+		userIds: number[];
+	}): Promise<Result<{ success: boolean }>>;
+	clearPolytoriaBlocks(userId: number): Promise<Result<{ success: boolean }>>;
 	getLikeStatus(data: {
 		userId: number;
 		targetUserId: number;
@@ -420,92 +425,10 @@ export interface ProtocolMap {
 		userId: number;
 		reason: string;
 	}): Promise<Result<Extension.ProfileThemeOkApi>>;
-
-	adminGetPendingThemes(
-		userId: number,
-	): Promise<Result<Extension.AdminPendingThemesApi>>;
-	adminReviewTheme(data: {
-		userId: number;
-		id: string;
-		action: "approve" | "decline";
-	}): Promise<Result<Extension.AdminReviewThemeApi>>;
-	adminGetPendingProfileThemes(
-		userId: number,
-	): Promise<Result<Extension.AdminPendingProfileThemesApi>>;
-	adminReviewProfileTheme(data: {
-		userId: number;
-		targetUserId: number;
-		action: "approve" | "decline";
-	}): Promise<Result<Extension.ProfileThemeOkApi>>;
-	adminDeleteProfileTheme(data: {
-		userId: number;
-		targetUserId: number;
-	}): Promise<Result<Extension.ProfileThemeOkApi>>;
-	adminDeleteTheme(data: {
-		userId: number;
-		id: string;
-	}): Promise<Result<Extension.AdminDeleteThemeApi>>;
 	adminDeletePlaceReview(data: {
 		userId: number;
 		id: string;
 	}): Promise<Result<Extension.AdminDeletePlaceReviewApi>>;
-	adminGetPlaceAiDisclosures(data: {
-		userId: number;
-		placeId: number;
-	}): Promise<Result<Extension.AdminPlaceAiDisclosuresApi>>;
-	adminListAiDisclosedPlaces(
-		userId: number,
-	): Promise<Result<Extension.AdminAiDisclosedPlacesApi>>;
-	adminAddPlaceAiDisclosure(data: {
-		userId: number;
-		placeId: number;
-		kind: "icon" | "thumbnail";
-		imageHash: string;
-	}): Promise<Result<Extension.AdminAiDisclosureOkApi>>;
-	adminRemovePlaceAiDisclosure(data: {
-		userId: number;
-		id: number;
-	}): Promise<Result<Extension.AdminAiDisclosureOkApi>>;
-	adminGetAiReports(
-		userId: number,
-	): Promise<Result<Extension.AdminAiReportsApi>>;
-	adminReviewAiReport(data: {
-		userId: number;
-		id: string;
-		action: "resolve" | "dismiss";
-	}): Promise<Result<Extension.AdminAiDisclosureOkApi>>;
-	adminBanUser(data: {
-		userId: number;
-		targetUserId: number;
-		reason?: string;
-	}): Promise<Result<Extension.AdminBanUserApi>>;
-	adminUnbanUser(data: {
-		userId: number;
-		targetUserId: number;
-	}): Promise<Result<Extension.AdminBanUserApi>>;
-	adminGetBannedUsers(data: {
-		userId: number;
-		search?: string;
-		page?: number;
-	}): Promise<Result<Extension.AdminBannedUsersApi>>;
-	adminGetUserRisk(data: {
-		userId: number;
-		targetUserId: number;
-	}): Promise<Result<Extension.AdminUserRiskApi>>;
-	adminSetUserTrusted(data: {
-		userId: number;
-		targetUserId: number;
-		trusted: boolean;
-	}): Promise<Result<Extension.AdminTrustUserApi>>;
-	adminAdjustUserRisk(data: {
-		userId: number;
-		targetUserId: number;
-		delta: number;
-	}): Promise<Result<Extension.AdminAdjustRiskApi>>;
-	adminClearUserRiskHits(data: {
-		userId: number;
-		targetUserId: number;
-	}): Promise<Result<Extension.AdminClearRiskHitsApi>>;
 
 	getConfig(): Promise<Result<Extension.ExtensionConfig>>;
 	getChangelog(): Promise<Result<string>>;
@@ -519,32 +442,6 @@ export interface ProtocolMap {
 		userId?: number;
 	}): Promise<Result<Extension.SubmitFeedbackApi>>;
 	getMyFeedback(userId?: number): Promise<Result<Extension.MyFeedbackApi>>;
-	adminGetFeedback(data: {
-		userId: number;
-		type?: "feature" | "general" | "bug";
-		status?: "open" | "resolved";
-		unanswered?: boolean;
-		search?: string;
-		page?: number;
-	}): Promise<Result<Extension.AdminFeedbackListApi>>;
-	adminRespondFeedback(data: {
-		userId: number;
-		id: string;
-		response: string;
-	}): Promise<Result<Extension.AdminFeedbackApi>>;
-	adminResolveFeedback(data: {
-		userId: number;
-		id: string;
-	}): Promise<Result<Extension.AdminFeedbackApi>>;
-	adminReopenFeedback(data: {
-		userId: number;
-		id: string;
-	}): Promise<Result<Extension.AdminFeedbackApi>>;
-	adminDeleteFeedback(data: {
-		userId: number;
-		id: string;
-	}): Promise<Result<Extension.AdminDeleteFeedbackApi>>;
-	adminGetStats(userId: number): Promise<Result<Extension.AdminStatsApi>>;
 	reportError(entry: Omit<KilnErrorLogEntry, "timestamp">): void;
 
 	getAvatarOutfits(userId: number): Promise<Result<Extension.AvatarOutfitsApi>>;

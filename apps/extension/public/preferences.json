@@ -61,6 +61,81 @@
 			"icon": "fas fa-sliders"
 		}
 	],
+	"pages": [
+		{
+			"id": "everywhere",
+			"name": "Site-wide",
+			"description": "Themes, navigation, search, notifications and messaging.",
+			"icon": "fas fa-globe",
+			"sections": [
+				"Appearance",
+				"Search",
+				"Notifications & messaging",
+				"Extras"
+			]
+		},
+		{
+			"id": "home",
+			"name": "Home",
+			"description": "The homepage, its feed and your pinned worlds.",
+			"icon": "fas fa-house"
+		},
+		{
+			"id": "worlds",
+			"name": "Worlds",
+			"description": "Browsing worlds and their pages.",
+			"icon": "fas fa-earth-americas",
+			"sections": [
+				"Browsing",
+				"World page",
+				"Servers"
+			]
+		},
+		{
+			"id": "forum",
+			"name": "Forum",
+			"description": "Reading, writing and finding forum posts.",
+			"icon": "fas fa-comments",
+			"sections": [
+				"Writing",
+				"Reading",
+				"Finding posts"
+			]
+		},
+		{
+			"id": "store",
+			"name": "Store & Trading",
+			"description": "Items, collectibles and trades.",
+			"icon": "fas fa-store",
+			"sections": [
+				"Browsing & uploading",
+				"Item pages",
+				"Trading"
+			]
+		},
+		{
+			"id": "profiles",
+			"name": "Profiles & Social",
+			"description": "Profiles, friends, guilds, inbox and your avatar.",
+			"icon": "fas fa-users",
+			"sections": [
+				"Profile info",
+				"Profile tabs & actions",
+				"Themes & avatar",
+				"Friends, guilds & inbox"
+			]
+		},
+		{
+			"id": "creating",
+			"name": "Creating",
+			"description": "Creations, uploads and the library.",
+			"icon": "fas fa-code",
+			"sections": [
+				"Worlds",
+				"Assets & library"
+			]
+		}
+	],
 	"preferences": [
 		{
 			"name": "Pinned Worlds",
@@ -76,6 +151,12 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "home",
+			"on": [
+				"/",
+				"/home",
+				"/places/#"
 			]
 		},
 		{
@@ -109,6 +190,11 @@
 			],
 			"tags": [
 				"social"
+			],
+			"page": "forum",
+			"section": "Reading",
+			"on": [
+				"/forum*"
 			]
 		},
 		{
@@ -118,6 +204,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Friends, guilds & inbox",
+			"on": [
+				"/my/friends*"
 			]
 		},
 		{
@@ -322,6 +413,11 @@
 			],
 			"tags": [
 				"economy"
+			],
+			"page": "everywhere",
+			"section": "Extras",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -330,6 +426,11 @@
 			"id": "hideNotificationBadges",
 			"tags": [
 				"social"
+			],
+			"page": "everywhere",
+			"section": "Notifications & messaging",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -345,6 +446,11 @@
 			],
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Browsing & uploading",
+			"on": [
+				"/store"
 			]
 		},
 		{
@@ -370,6 +476,11 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "everywhere",
+			"section": "Appearance",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -403,6 +514,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"economy"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -418,6 +535,11 @@
 			],
 			"tags": [
 				"economy"
+			],
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -427,6 +549,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Item pages",
+			"on": [
+				"/store/#"
 			]
 		},
 		{
@@ -481,6 +608,11 @@
 			],
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Item pages",
+			"on": [
+				"/store/#"
 			]
 		},
 		{
@@ -510,6 +642,11 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -536,6 +673,11 @@
 			"id": "itemOwnerCheck",
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Item pages",
+			"on": [
+				"/store/#"
 			]
 		},
 		{
@@ -564,6 +706,11 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Appearance",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -582,6 +729,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"economy"
+			],
+			"page": "profiles",
+			"section": "Profile tabs & actions",
+			"on": [
+				"/u/+/inventory*",
+				"/users/#/inventory*"
 			]
 		},
 		{
@@ -606,6 +759,11 @@
 			],
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Item pages",
+			"on": [
+				"/store/#"
 			]
 		},
 		{
@@ -626,7 +784,12 @@
 				"social",
 				"deprecated"
 			],
-			"desktopOnly": true
+			"desktopOnly": true,
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
+			]
 		},
 		{
 			"name": "Improved World Management",
@@ -656,6 +819,11 @@
 			],
 			"tags": [
 				"development"
+			],
+			"page": "creating",
+			"section": "Worlds",
+			"on": [
+				"/create/place/#*"
 			]
 		},
 		{
@@ -665,6 +833,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -681,7 +855,12 @@
 			"tags": [
 				"expression"
 			],
-			"desktopOnly": true
+			"desktopOnly": true,
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/my/avatar*"
+			]
 		},
 		{
 			"name": "\"The Great Divide\" Statistics",
@@ -690,6 +869,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -709,7 +894,12 @@
 			"tags": [
 				"utility"
 			],
-			"desktopOnly": true
+			"desktopOnly": true,
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#"
+			]
 		},
 		{
 			"name": "Inline Editing",
@@ -770,6 +960,12 @@
 			"id": "classicAvatarPerspective",
 			"tags": [
 				"utility"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -779,6 +975,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "profiles",
+			"section": "Friends, guilds & inbox",
+			"on": [
+				"/inbox*"
 			]
 		},
 		{
@@ -788,6 +989,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -803,6 +1009,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "store",
+			"section": "Item pages",
+			"on": [
+				"/store/#"
 			]
 		},
 		{
@@ -813,6 +1024,11 @@
 			"tags": [
 				"utility",
 				"social"
+			],
+			"page": "worlds",
+			"section": "Browsing",
+			"on": [
+				"/places"
 			]
 		},
 		{
@@ -823,6 +1039,11 @@
 			"tags": [
 				"utility",
 				"economy"
+			],
+			"page": "store",
+			"section": "Browsing & uploading",
+			"on": [
+				"/store"
 			]
 		},
 		{
@@ -833,6 +1054,12 @@
 			"requiresSync": true,
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/store/#",
+				"/trade*"
 			]
 		},
 		{
@@ -843,6 +1070,11 @@
 			"requiresSync": true,
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/trade*"
 			]
 		},
 		{
@@ -852,6 +1084,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/trade*"
 			]
 		},
 		{
@@ -861,6 +1098,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/trade*"
 			]
 		},
 		{
@@ -869,6 +1111,11 @@
 			"id": "tradeManager",
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/trade*"
 			]
 		},
 		{
@@ -930,6 +1177,15 @@
 			],
 			"tags": [
 				"economy"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#",
+				"/store/#",
+				"/forum/post/*",
+				"/users"
 			]
 		},
 		{
@@ -950,6 +1206,12 @@
 			"tags": [
 				"utility",
 				"social"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -960,6 +1222,11 @@
 			"tags": [
 				"utility",
 				"social"
+			],
+			"page": "worlds",
+			"section": "Servers",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -970,6 +1237,11 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/models/#"
 			]
 		},
 		{
@@ -979,6 +1251,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Item pages",
+			"on": [
+				"/store/#"
 			]
 		},
 		{
@@ -994,6 +1271,11 @@
 			"tags": [
 				"utility",
 				"deprecated"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/my/avatar*"
 			]
 		},
 		{
@@ -1003,6 +1285,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Reading",
+			"on": [
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1012,6 +1299,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1044,6 +1337,11 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "worlds",
+			"section": "Browsing",
+			"on": [
+				"/places"
 			]
 		},
 		{
@@ -1060,6 +1358,11 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "everywhere",
+			"section": "Appearance",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1102,6 +1405,13 @@
 			"tags": [
 				"utility",
 				"deprecated"
+			],
+			"page": "everywhere",
+			"section": "Extras",
+			"on": [
+				"/places/#",
+				"/store/#",
+				"/guilds/#"
 			]
 		},
 		{
@@ -1124,6 +1434,12 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "store",
+			"section": "Browsing & uploading",
+			"on": [
+				"/store",
+				"/store/#"
 			]
 		},
 		{
@@ -1164,7 +1480,12 @@
 			"tags": [
 				"expression"
 			],
-			"desktopOnly": true
+			"desktopOnly": true,
+			"page": "everywhere",
+			"section": "Appearance",
+			"on": [
+				"*"
+			]
 		},
 		{
 			"name": "Quick Launch Creator Buttons",
@@ -1174,7 +1495,12 @@
 				"utility",
 				"development"
 			],
-			"desktopOnly": true
+			"desktopOnly": true,
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
+			]
 		},
 		{
 			"name": "Pinned Achievements",
@@ -1190,6 +1516,13 @@
 			"tags": [
 				"expression",
 				"deprecated"
+			],
+			"page": "profiles",
+			"section": "Profile tabs & actions",
+			"on": [
+				"/u/+",
+				"/users/#",
+				"/store/#"
 			]
 		},
 		{
@@ -1205,6 +1538,11 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "profiles",
+			"section": "Profile tabs & actions",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1214,6 +1552,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Notifications & messaging",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1236,6 +1579,11 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -1251,6 +1599,11 @@
 			],
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Item pages",
+			"on": [
+				"/store/#"
 			]
 		},
 		{
@@ -1261,6 +1614,12 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "profiles",
+			"section": "Profile tabs & actions",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1271,6 +1630,12 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1286,6 +1651,12 @@
 			],
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile tabs & actions",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1306,6 +1677,12 @@
 			"tags": [
 				"utility",
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1315,6 +1692,11 @@
 			"defaultEnabled": false,
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Extras",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1351,6 +1733,11 @@
 			"defaultEnabled": false,
 			"tags": [
 				"utility"
+			],
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -1361,6 +1748,11 @@
 			"tags": [
 				"utility",
 				"expression"
+			],
+			"page": "everywhere",
+			"section": "Appearance",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1377,6 +1769,12 @@
 			"tags": [
 				"social",
 				"deprecated"
+			],
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#",
+				"/rankings*"
 			]
 		},
 		{
@@ -1386,6 +1784,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Writing",
+			"on": [
+				"/forum/new*",
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1401,6 +1805,12 @@
 			"tags": [
 				"utility",
 				"deprecated"
+			],
+			"page": "forum",
+			"section": "Writing",
+			"on": [
+				"/forum/new*",
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1418,6 +1828,12 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Writing",
+			"on": [
+				"/forum/new*",
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1427,6 +1843,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Writing",
+			"on": [
+				"/forum/new*",
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1436,6 +1858,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Writing",
+			"on": [
+				"/forum/new*",
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1456,6 +1884,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "worlds",
+			"section": "Servers",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -1466,6 +1899,11 @@
 			"chromeOnly": true,
 			"tags": [
 				"utility"
+			],
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
 			]
 		},
 		{
@@ -1500,6 +1938,14 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Extras",
+			"on": [
+				"/",
+				"/home",
+				"/places",
+				"/store"
 			]
 		},
 		{
@@ -1519,6 +1965,11 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Finding posts",
+			"on": [
+				"/forum*"
 			]
 		},
 		{
@@ -1538,6 +1989,11 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Search",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1553,6 +2009,12 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Finding posts",
+			"on": [
+				"/forum",
+				"/forum/category/*"
 			]
 		},
 		{
@@ -1563,6 +2025,11 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/library*"
 			]
 		},
 		{
@@ -1579,6 +2046,11 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "creating",
+			"section": "Worlds",
+			"on": [
+				"/create/place/#*"
 			]
 		},
 		{
@@ -1589,6 +2061,11 @@
 			"tags": [
 				"utility",
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/trade*"
 			]
 		},
 		{
@@ -1598,6 +2075,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Reading",
+			"on": [
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1613,6 +2095,13 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Finding posts",
+			"on": [
+				"/forum",
+				"/forum/category/*",
+				"/forum/post/*"
 			]
 		},
 		{
@@ -1621,6 +2110,11 @@
 			"id": "condensedJoinedGuildsList",
 			"tags": [
 				"utility"
+			],
+			"page": "profiles",
+			"section": "Friends, guilds & inbox",
+			"on": [
+				"/guilds"
 			]
 		},
 		{
@@ -1631,6 +2125,12 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "creating",
+			"section": "Worlds",
+			"on": [
+				"/create",
+				"/create/place"
 			]
 		},
 		{
@@ -1640,6 +2140,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Extras",
+			"on": [
+				"/my/settings/account*"
 			]
 		},
 		{
@@ -1649,6 +2154,11 @@
 			"defaultEnabled": false,
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Extras",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1664,6 +2174,11 @@
 			],
 			"tags": [
 				"social"
+			],
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
 			]
 		},
 		{
@@ -1679,6 +2194,11 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
 			]
 		},
 		{
@@ -1689,6 +2209,11 @@
 			"tags": [
 				"utility",
 				"expression"
+			],
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
 			]
 		},
 		{
@@ -1699,6 +2224,11 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "creating",
+			"section": "Worlds",
+			"on": [
+				"/create"
 			]
 		},
 		{
@@ -1709,6 +2239,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile tabs & actions",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1717,6 +2253,11 @@
 			"id": "legacyWorldDiscoveryLayout",
 			"tags": [
 				"expression"
+			],
+			"page": "worlds",
+			"section": "Browsing",
+			"on": [
+				"/places"
 			]
 		},
 		{
@@ -1727,6 +2268,12 @@
 			"tags": [
 				"utility",
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1750,6 +2297,11 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "forum",
+			"section": "Writing",
+			"on": [
+				"/forum/new*"
 			]
 		},
 		{
@@ -1760,6 +2312,11 @@
 			"tags": [
 				"utility",
 				"social"
+			],
+			"page": "worlds",
+			"section": "Servers",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -1769,6 +2326,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "store",
+			"section": "Browsing & uploading",
+			"on": [
+				"/store/create/*"
 			]
 		},
 		{
@@ -1777,6 +2339,11 @@
 			"id": "disableMembershipThemes",
 			"tags": [
 				"expression"
+			],
+			"page": "everywhere",
+			"section": "Appearance",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1786,6 +2353,11 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Notifications & messaging",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -1794,6 +2366,11 @@
 			"id": "assetApprovedNotifications",
 			"tags": [
 				"development"
+			],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/create/*"
 			]
 		},
 		{
@@ -1803,6 +2380,12 @@
 			"defaultEnabled": true,
 			"tags": [
 				"utility"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1917,6 +2500,12 @@
 			],
 			"tags": [
 				"expression"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1944,6 +2533,12 @@
 			],
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -1971,6 +2566,13 @@
 			],
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/u/+",
+				"/users/#",
+				"/my/avatar*"
 			]
 		},
 		{
@@ -1981,6 +2583,12 @@
 			"requiresSync": true,
 			"tags": [
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/store/#",
+				"/trade*"
 			]
 		},
 		{
@@ -1990,6 +2598,11 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "worlds",
+			"section": "World page",
+			"on": [
+				"/places/#"
 			]
 		},
 		{
@@ -2000,6 +2613,11 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "profiles",
+			"section": "Friends, guilds & inbox",
+			"on": [
+				"/guilds/#"
 			]
 		},
 		{
@@ -2015,7 +2633,12 @@
 					"default": false
 				}
 			],
-			"tags": []
+			"tags": [],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/create/*"
+			]
 		},
 		{
 			"name": "Command Palette Search",
@@ -2029,6 +2652,11 @@
 			],
 			"tags": [
 				"utility"
+			],
+			"page": "everywhere",
+			"section": "Search",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -2049,6 +2677,13 @@
 			],
 			"tags": [
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#",
+				"/places/#"
 			]
 		},
 		{
@@ -2062,7 +2697,13 @@
 					"text": "Results are provided by PolyTrack. Thank you to them for allowing Kiln to pull from their data <3"
 				}
 			],
-			"tags": []
+			"tags": [],
+			"page": "profiles",
+			"section": "Profile tabs & actions",
+			"on": [
+				"/u/+",
+				"/users/#"
+			]
 		},
 		{
 			"name": "Editing Status on Profiles",
@@ -2081,6 +2722,12 @@
 				"new",
 				"social",
 				"experimental"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -2101,6 +2748,12 @@
 				"new",
 				"development",
 				"experimental"
+			],
+			"page": "creating",
+			"section": "Worlds",
+			"on": [
+				"/create",
+				"/create/place"
 			]
 		},
 		{
@@ -2137,6 +2790,11 @@
 				"new",
 				"social",
 				"experimental"
+			],
+			"page": "everywhere",
+			"section": "Notifications & messaging",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -2158,6 +2816,12 @@
 			"tags": [
 				"new",
 				"utility"
+			],
+			"page": "worlds",
+			"section": "Browsing",
+			"on": [
+				"/places",
+				"/places/#"
 			]
 		},
 		{
@@ -2176,6 +2840,11 @@
 			"tags": [
 				"utility",
 				"economy"
+			],
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
 			]
 		},
 		{
@@ -2192,6 +2861,11 @@
 			"tags": [
 				"utility",
 				"economy"
+			],
+			"page": "store",
+			"section": "Browsing & uploading",
+			"on": [
+				"/store"
 			]
 		},
 		{
@@ -2202,6 +2876,11 @@
 			"tags": [
 				"utility",
 				"development"
+			],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/library*"
 			]
 		},
 		{
@@ -2221,6 +2900,12 @@
 				"utility",
 				"development",
 				"experimental"
+			],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/library*",
+				"/create/addon*"
 			]
 		},
 		{
@@ -2232,6 +2917,14 @@
 			"tags": [
 				"new",
 				"social"
+			],
+			"page": "profiles",
+			"section": "Profile info",
+			"on": [
+				"/u/+",
+				"/users/#",
+				"/users",
+				"/forum/post/*"
 			]
 		},
 		{
@@ -2299,6 +2992,11 @@
 			"tags": [
 				"new",
 				"economy"
+			],
+			"page": "store",
+			"section": "Trading",
+			"on": [
+				"/trade/new/*"
 			]
 		},
 		{
@@ -2309,6 +3007,12 @@
 			"tags": [
 				"new",
 				"expression"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/u/+",
+				"/users/#"
 			]
 		},
 		{
@@ -2320,6 +3024,11 @@
 				"new",
 				"social",
 				"seasonal"
+			],
+			"page": "home",
+			"on": [
+				"/",
+				"/home"
 			]
 		},
 		{
@@ -2432,6 +3141,11 @@
 				"expression",
 				"new",
 				"seasonal"
+			],
+			"page": "everywhere",
+			"section": "Appearance",
+			"on": [
+				"*"
 			]
 		},
 		{
@@ -2443,6 +3157,33 @@
 				"utility",
 				"development",
 				"new"
+			],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/create/model"
+			]
+		},
+		{
+			"name": "Polytoria Blocked List",
+			"desc": "Uses the people you've blocked on Polytoria in Kiln too: they can't message you or interact with you through Kiln, and they're hidden from Kiln's searches.",
+			"id": "syncBlockedUsers",
+			"defaultEnabled": false,
+			"requiresSync": true,
+			"notes": [
+				{
+					"type": "warning",
+					"text": "Your Polytoria blocked list is read from your privacy settings page and stored by Kiln. Turning this off deletes the stored copy."
+				}
+			],
+			"tags": [
+				"new",
+				"social"
+			],
+			"page": "everywhere",
+			"section": "Notifications & messaging",
+			"on": [
+				"*"
 			]
 		}
 	]

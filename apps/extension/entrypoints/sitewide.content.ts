@@ -28,9 +28,15 @@ import { initCommandPalette } from "@/utils/commandPalette";
 import { DARK_WINTER_CSS, NORTHERN_LIGHTS_CSS } from "@/utils/darkWinter";
 import { escapeHtml } from "@/utils/escapeHtml";
 import type { FeatureId } from "@/utils/featureIds.generated";
-import { PATH_FEATURES } from "@/utils/featurePaths.generated";
 import { checkForumMentions } from "@/utils/forumMentionNotifications";
 import { getPreviewThemeId } from "@/utils/officialProfileThemes";
+import { getPageSettings, openPageFeaturesPanel } from "@/utils/pagePanel";
+import {
+	BLOCKED_LIST_FEATURE,
+	getBlockedUserIds,
+	searchUnblockedUsers,
+	syncPolytoriaBlocks,
+} from "@/utils/polytoriaBlocks";
 import { initPrivateMessaging } from "@/utils/privateMessaging";
 import { syncMessagingOptIn } from "@/utils/privateMessagingOptIn";
 import { syncPublicOutfits } from "@/utils/publicOutfits";
@@ -58,6 +64,7 @@ import {
 	createModal,
 	formatNotificationRelativeTime,
 	getApiSession,
+	getConfig,
 	getKilnBan,
 	getUserDetails,
 	injectNoticeBanners,
@@ -221,6 +228,11 @@ export default defineContentScript({
 						),
 					);
 
+					let syncingBlocks = values.enabled.includes(BLOCKED_LIST_FEATURE);
+					runFeature(BLOCKED_LIST_FEATURE, () =>
+						syncPolytoriaBlocks(user.userId, syncingBlocks),
+					);
+
 					const isSharingOutfits = (prefs: typeof values) =>
 						prefs.enabled.includes("publicAvatarOutfits") &&
 						(prefs.config.publicAvatarOutfits?.shareOutfits ?? false);
@@ -230,12 +242,21 @@ export default defineContentScript({
 						syncPublicOutfits(user.userId, sharingOutfits),
 					);
 
-					if (window.location.pathname.startsWith("/my/settings/kiln")) {
+					if (window.location.pathname.startsWith("/my/settings")) {
 						preferences.watch(async () => {
 							const next = isSharingOutfits(await preferences.getPreferences());
 							if (next === sharingOutfits) return;
 							sharingOutfits = next;
 							syncPublicOutfits(user.userId, next, { force: true });
+						});
+						preferences.watch(async () => {
+							const { enabled } = await preferences.getPreferences();
+							const next = enabled.includes(BLOCKED_LIST_FEATURE);
+							if (next === syncingBlocks) return;
+							syncingBlocks = next;
+							runFeature(BLOCKED_LIST_FEATURE, () =>
+								syncPolytoriaBlocks(user.userId, next, { force: true }),
+							);
 						});
 					}
 
@@ -891,44 +912,28 @@ function copySidebarBadges() {
 	}
 }
 
-function footerInjectionInfo(enabledIds: FeatureId[]) {
-	const footerInfoContainer = document.querySelector(
-		".footer-container .col-12:has(img)",
-	);
+async function footerInjectionInfo(enabledIds: FeatureId[]) {
+	const footerInfoContainer =
+		document.querySelector(".footer-container .col-12:has(img)") ??
+		document.querySelector(".footer-container");
 	if (!footerInfoContainer) return;
 
-	const currentUrl = window.location.href;
+	const flags = (await getConfig())?.flags ?? {};
+	const { page, sitewide } = getPageSettings(window.location.pathname, flags);
+	const settings = [...page, ...sitewide];
+	if (settings.length === 0) return;
 
-	const activeFeatureIds = Object.entries(PATH_FEATURES)
-		.filter(([pattern]) => {
-			const regex = new RegExp(`^${pattern.replace(/\*/g, ".*")}$`);
-			return regex.test(currentUrl);
-		})
-		.flatMap(([, features]) => features)
-		.filter((id) => enabledIds.includes(id as FeatureId));
+	const enabledCount = settings.filter((s) => enabledIds.includes(s.id)).length;
 
-	const pathCount = (id: string) =>
-		Object.values(PATH_FEATURES).filter((features) =>
-			(features as readonly string[]).includes(id),
-		).length;
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = "btn btn-sm btn-outline-secondary d-block mx-auto mt-3";
+	button.innerHTML = `<i class="fad fa-fire me-1"></i>Kiln features on this page (${enabledCount})`;
+	button.addEventListener("click", () => {
+		runFeature("pageFeaturesPanel", openPageFeaturesPanel);
+	});
 
-	const activeNames = preferencesData
-		.filter((pref) => activeFeatureIds.includes(pref.id as any))
-		.sort((a, b) => {
-			const diff = pathCount(a.id) - pathCount(b.id);
-			return diff !== 0 ? diff : a.name.localeCompare(b.name);
-		})
-		.map((pref) => pref.name);
-
-	const injectionInfo = document.createElement("small");
-	injectionInfo.classList.add("d-block", "text-muted", "mt-3");
-	injectionInfo.style.fontSize = "0.7rem";
-	injectionInfo.innerText = `Hover to see the features Kiln has added to the current page (${activeNames.length})`;
-	injectionInfo.dataset.bsToggle = "tooltip";
-	injectionInfo.dataset.bsTitle = activeNames.join(", ");
-
-	footerInfoContainer.appendChild(injectionInfo);
-	sendMessage("registerBootstrapElements");
+	footerInfoContainer.appendChild(button);
 }
 
 function userAliases(
@@ -953,6 +958,8 @@ function userAliases(
 	};
 
 	const processUserLink = (link: HTMLElement) => {
+		if (link.matches("a.btn")) return;
+
 		const id = getUserId(link);
 		if (id === null) return;
 
@@ -989,6 +996,22 @@ function userAliases(
 		}
 	};
 
+	const processSettingsTitle = () => {
+		const alias = aliases[userId];
+		if (!alias || !window.location.pathname.startsWith("/my/settings")) return;
+
+		const heading = document.querySelector<HTMLElement>(
+			"h4:has(> small > i.fa-circle)",
+		);
+		const name = Array.from(heading?.childNodes ?? []).find(
+			(n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+		);
+		if (!heading || !name) return;
+
+		name.textContent = ` ${alias}`;
+		applyKilnDisclosureTitle(heading, showDisclosures, "Kiln alias");
+	};
+
 	for (const link of document.querySelectorAll<HTMLElement>(
 		'a [class^="userlink-"]',
 	)) {
@@ -1002,6 +1025,7 @@ function userAliases(
 	}
 
 	processHomeTitle();
+	processSettingsTitle();
 
 	const observer = new MutationObserver((mutations) => {
 		for (const mutation of mutations) {
@@ -1559,12 +1583,14 @@ function reenableSearch(useAliases: boolean, showDisclosures: boolean) {
 				'<div class="text-center text-muted p-2"><span class="spinner-border spinner-border-sm"></span> Searching...</div>';
 			highlightSection.classList.remove("d-none");
 
-			const [result, aliased] = await Promise.all([
-				sendMessage("searchUsersByActivity", query),
+			const [result, matches, blocked] = await Promise.all([
+				searchUnblockedUsers(query),
 				useAliases ? searchAliases(query) : [],
+				getBlockedUserIds(),
 			]);
 			if (thisRequest !== requestId) return;
 
+			const aliased = matches.filter((user) => !blocked.has(user.userId));
 			const aliasedIds = new Set(aliased.map((user) => user.userId));
 			const users = result.ok
 				? result.data.filter((user) => !aliasedIds.has(user.userId))

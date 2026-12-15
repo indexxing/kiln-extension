@@ -1,5 +1,5 @@
 {
-	"latestVersion": "2.16.0",
+	"latestVersion": "2.17.1",
 	"notices": [],
 	"apiAvailability": {
 		"public": true,
@@ -16,7 +16,7 @@
 		"features.customProfileThemes.extremeDensity": true,
 		"features.customProfileThemes.halloweenEffects": false,
 		"features.customProfileThemes.hanukkahEffects": true,
-		"features.customProfileThemes.newYearsEffects": true,
+		"features.customProfileThemes.newYearsEffects": false,
 		"features.customProfileThemes.thanksgivingEffects": false,
 		"features.customProfileThemes.useThisTheme": false,
 		"features.eventProgressTracker.enabled": false,
@@ -48,7 +48,19 @@
 		"maxPublishedAddons": 5,
 		"maxAddonThumbnailBytes": 524288,
 		"minReviewPlaytimeMinutes": 5,
-		"maxGroupMembers": 50
+		"maxGroupMembers": 50,
+		"maxAddonPackageBytes": 5242880,
+		"maxModelBytes": 41943040,
+		"maxProfileThemeVideos": 2,
+		"maxProfileThemeMusicTracks": 20,
+		"maxOutfits": 50,
+		"maxPublicOutfits": 100,
+		"maxGroupsPerUser": 50,
+		"maxPendingGroupInvites": 20,
+		"maxAddonInstalls": 10,
+		"maxDirectMessageLength": 1000,
+		"maxGroupMessageLength": 1000,
+		"maxSyncedBlocks": 5000
 	},
 	"currentEvent": {
 		"name": "Jollytoria",

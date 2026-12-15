@@ -23,6 +23,7 @@ import {
 } from "@/utils/decal";
 import { createLinkEmbeds } from "@/utils/linkEmbeds";
 import { playMessageSound } from "@/utils/messageSound";
+import { searchUnblockedUsers } from "@/utils/polytoriaBlocks";
 import { syncMessagingOptIn } from "@/utils/privateMessagingOptIn";
 import { _messagingUiState } from "@/utils/storage";
 import {
@@ -349,7 +350,7 @@ function attachUserSuggest(
 	};
 	const search = async (query: string) => {
 		const current = ++requestId;
-		const result = await sendMessage("searchUsersByActivity", query);
+		const result = await searchUnblockedUsers(query);
 		if (current !== requestId) return;
 		if (!result.ok || result.data.length === 0) {
 			hideSuggestions();
@@ -441,7 +442,7 @@ class MessagingWidget {
 	constructor(
 		private readonly userId: number,
 		private readonly showDisclosures: boolean,
-		private readonly maxGroupMembers: number,
+		private readonly limits: Extension.ExtensionConfig["limits"],
 		private readonly alwaysExpanded: boolean,
 		private readonly soundAssetId: number,
 	) {
@@ -827,8 +828,8 @@ class MessagingWidget {
 
 	private messageLimit(): number {
 		return this.thread?.groupId != null
-			? Extension.MAX_GROUP_MESSAGE_LENGTH
-			: Extension.MAX_DIRECT_MESSAGE_LENGTH;
+			? this.limits.maxGroupMessageLength
+			: this.limits.maxDirectMessageLength;
 	}
 
 	private markRead(partnerId: number): void {
@@ -2620,13 +2621,13 @@ class MessagingWidget {
 				h(
 					"div",
 					{ class: "kiln-pm-section kiln-pm-section--flush" },
-					`Members (${occupied}/${this.maxGroupMembers})`,
+					`Members (${occupied}/${this.limits.maxGroupMembers})`,
 				),
 				list,
 			];
 
 			if (isOwner()) {
-				if (occupied >= this.maxGroupMembers) {
+				if (occupied >= this.limits.maxGroupMembers) {
 					sections.push(
 						h("div", { class: "kiln-pm-status" }, "This group is full."),
 					);
@@ -2776,8 +2777,8 @@ class MessagingWidget {
 			const add = async () => {
 				if (addBtn.disabled) return;
 				status.textContent = "";
-				if (members.length + 1 >= this.maxGroupMembers) {
-					status.textContent = `Groups can have up to ${this.maxGroupMembers} members, including you`;
+				if (members.length + 1 >= this.limits.maxGroupMembers) {
+					status.textContent = `Groups can have up to ${this.limits.maxGroupMembers} members, including you`;
 					return;
 				}
 				addBtn.disabled = true;
@@ -2981,7 +2982,7 @@ export async function initPrivateMessaging(
 	await new MessagingWidget(
 		userId,
 		showDisclosures,
-		config.limits.maxGroupMembers,
+		config.limits,
 		alwaysExpanded,
 		soundAssetId,
 	).start();

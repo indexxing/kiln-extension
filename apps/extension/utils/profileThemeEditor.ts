@@ -22,12 +22,12 @@ import { sendMessage } from "@/utils/messaging";
 import {
 	applyProfileExtras,
 	clearProfileExtras,
+	DEFAULT_MAX_NOTES,
 	DEFAULT_MAX_STICKERS,
 	extrasFromTheme,
-	DEFAULT_MAX_NOTES,
 	MAX_MUSIC_TITLE,
-	MAX_MUSIC_TRACKS,
-	MAX_VIDEOS,
+	maxMusicTracks,
+	maxVideos,
 	PROFILE_SECTIONS,
 	type ProfileAmbientType,
 	type ProfileCardStyle,
@@ -37,6 +37,7 @@ import {
 	type ProfileThemeExtras,
 	parsePolytoriaAudioId,
 	parseYouTubeId,
+	setProfileMediaLimits,
 	stickerAnchorLabel,
 	stickerPlacementAt,
 } from "@/utils/profileThemeExtras";
@@ -73,7 +74,6 @@ import { createVisualCssEditor } from "@/utils/visualCssEditor";
 import {
 	AMBIENT_TYPES,
 	ambientDefaultColor,
-	SIDED_AMBIENT_TYPES,
 	CARD_PRESET_OPACITY,
 	CHRISTMAS_AMBIENT_TYPES,
 	CHRISTMAS_POINTER_CLICKS,
@@ -87,10 +87,11 @@ import {
 	NEW_YEARS_AMBIENT_TYPES,
 	NEW_YEARS_POINTER_CLICKS,
 	NEW_YEARS_POINTER_TRAILS,
+	NO_POINTER_EFFECTS_ATTR,
+	SIDED_AMBIENT_TYPES,
 	THANKSGIVING_AMBIENT_TYPES,
 	THANKSGIVING_POINTER_CLICKS,
 	THANKSGIVING_POINTER_TRAILS,
-	NO_POINTER_EFFECTS_ATTR,
 } from "@/utils/visualEffects";
 
 const SIDEBAR_ID = "kiln-pte-sidebar";
@@ -463,7 +464,7 @@ function sanitizeImportedExtras(
 							typeof v.videoId === "string" &&
 							parseYouTubeId(v.videoId),
 					)
-					.slice(0, MAX_VIDEOS)
+					.slice(0, maxVideos)
 					.map((v) => ({
 						id: typeof v.id === "string" && v.id ? v.id : crypto.randomUUID(),
 						videoId: parseYouTubeId(v.videoId) as string,
@@ -479,7 +480,7 @@ function sanitizeImportedExtras(
 							typeof m.title === "string" &&
 							m.title.trim(),
 					)
-					.slice(0, MAX_MUSIC_TRACKS)
+					.slice(0, maxMusicTracks)
 					.map((m) => ({
 						id: typeof m.id === "string" && m.id ? m.id : crypto.randomUUID(),
 						assetId: m.assetId as number,
@@ -626,6 +627,7 @@ async function doOpenProfileThemeEditor({
 		: {};
 
 	const config = await getConfig().catch(() => null);
+	if (config) setProfileMediaLimits(config.limits);
 	const slotCount = config?.limits.maxProfileThemeSlots ?? 3;
 	const maxStickers =
 		config?.limits.maxProfileThemeStickers ?? DEFAULT_MAX_STICKERS;
@@ -1051,7 +1053,7 @@ async function doOpenProfileThemeEditor({
 					<span>YouTube Videos</span><i class="fas fa-chevron-down"></i>
 				</div>
 				<div class="card-body" id="kiln-pte-videos-body" style="display:none;">
-					<p class="small text-muted mb-2">Embed up to ${MAX_VIDEOS} YouTube videos on your profile. New videos are checked by a moderator before others see them.</p>
+					<p class="small text-muted mb-2">Embed up to ${maxVideos} YouTube videos on your profile. New videos are checked by a moderator before others see them.</p>
 					<div class="d-flex gap-1 align-items-center">
 						<input type="text" id="kiln-pte-video-url" class="form-control form-control-sm flex-fill"
 						       placeholder="YouTube link…" style="min-width:0;" />
@@ -1067,7 +1069,7 @@ async function doOpenProfileThemeEditor({
 					<span>Music Playlist</span><i class="fas fa-chevron-down"></i>
 				</div>
 				<div class="card-body" id="kiln-pte-music-body" style="display:none;">
-					<p class="small text-muted mb-2">Add up to ${MAX_MUSIC_TRACKS} Polytoria audio tracks. Tracks play in the order shown below, in a small player in the bottom-left corner. Music never plays until a visitor presses play. New tracks are checked by a moderator before others see them.</p>
+					<p class="small text-muted mb-2">Add up to ${maxMusicTracks} Polytoria audio tracks. Tracks play in the order shown below, in a small player in the bottom-left corner. Music never plays until a visitor presses play. New tracks are checked by a moderator before others see them.</p>
 					<div class="d-flex flex-column gap-1">
 						<input type="text" id="kiln-pte-music-asset" class="form-control form-control-sm"
 						       placeholder="Audio asset ID or link…" style="min-width:0;" />
@@ -3212,7 +3214,7 @@ async function doOpenProfileThemeEditor({
 
 	function renderVideoList() {
 		const videos = workingExtras.videos ?? [];
-		videoAdd.disabled = videos.length >= MAX_VIDEOS;
+		videoAdd.disabled = videos.length >= maxVideos;
 		videoList.innerHTML = videos
 			.map(
 				(video, i) => `
@@ -3238,7 +3240,7 @@ async function doOpenProfileThemeEditor({
 	}
 
 	videoAdd.addEventListener("click", () => {
-		if ((workingExtras.videos?.length ?? 0) >= MAX_VIDEOS) return;
+		if ((workingExtras.videos?.length ?? 0) >= maxVideos) return;
 		const videoId = parseYouTubeId(videoUrl.value);
 		if (!videoId) {
 			videoStatus.textContent = "That doesn't look like a YouTube link.";
@@ -3259,7 +3261,7 @@ async function doOpenProfileThemeEditor({
 	});
 	function renderMusicList() {
 		const tracks = workingExtras.music ?? [];
-		musicAdd.disabled = tracks.length >= MAX_MUSIC_TRACKS;
+		musicAdd.disabled = tracks.length >= maxMusicTracks;
 		musicList.innerHTML = "";
 		tracks.forEach((track, i) => {
 			const row = document.createElement("div");
@@ -3309,7 +3311,7 @@ async function doOpenProfileThemeEditor({
 
 	musicAdd.addEventListener("click", () => {
 		const tracks = workingExtras.music ?? [];
-		if (tracks.length >= MAX_MUSIC_TRACKS) return;
+		if (tracks.length >= maxMusicTracks) return;
 		const assetId = parsePolytoriaAudioId(musicAsset.value);
 		if (!assetId) {
 			musicStatus.textContent = "Enter a Polytoria audio asset ID or link.";

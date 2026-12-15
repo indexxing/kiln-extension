@@ -174,7 +174,7 @@ export async function eventItems(showDisclosures: boolean) {
 							.map(
 								(item) => `
 						<a href="/store/${item.id}" style="flex:0 0 auto;text-decoration:none;">
-							<div class="card text-center h-100" style="width:110px;background:#1a1a1a;border-color:#444;">
+							<div class="card text-center h-100" style="width:110px;background:var(--kiln-modal-inset,#1a1a1a);border-color:var(--kiln-modal-border,#444);">
 								<div class="card-body p-2">
 									<img src="${escapeHtml(safeHttpUrl(item.thumbnailUrl))}" style="width:72px;height:72px;object-fit:contain;">
 									<div class="mt-1" style="font-size:0.65rem;color:#aaa;line-height:1.2;word-break:break-word;">${escapeHtml(item.name)}</div>

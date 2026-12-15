@@ -21,7 +21,7 @@ import {
 	type ModelProperty,
 	parsePackedModel,
 } from "@/utils/modelTree";
-import { createKilnDisclosureBadge } from "@/utils/utilities";
+import { createKilnDisclosureBadge, getConfig } from "@/utils/utilities";
 
 const modelId = +window.location.pathname.split("/")[2];
 
@@ -267,8 +267,8 @@ export function modelTreeInspector(showDisclosures: boolean) {
 		const thead = document.createElement("thead");
 		thead.innerHTML = `
 			<tr>
-				<th style="text-align:left; padding:4px 6px; border-bottom:1px solid rgba(255,255,255,0.15); color:#aaa; font-weight:600; white-space:nowrap;">Property</th>
-				<th style="text-align:left; padding:4px 6px; border-bottom:1px solid rgba(255,255,255,0.15); color:#aaa; font-weight:600;">Value</th>
+				<th style="text-align:left; padding:4px 6px; border-bottom:1px solid var(--kiln-modal-line,rgba(255,255,255,0.15)); color:var(--kiln-modal-muted,#aaa); font-weight:600; white-space:nowrap;">Property</th>
+				<th style="text-align:left; padding:4px 6px; border-bottom:1px solid var(--kiln-modal-line,rgba(255,255,255,0.15)); color:var(--kiln-modal-muted,#aaa); font-weight:600;">Value</th>
 			</tr>
 		`;
 		table.append(thead);
@@ -279,12 +279,12 @@ export function modelTreeInspector(showDisclosures: boolean) {
 
 			const nameTd = document.createElement("td");
 			nameTd.style.cssText =
-				"padding:3px 6px; border-bottom:1px solid rgba(255,255,255,0.06); white-space:nowrap; color:#ccc; vertical-align:middle;";
+				"padding:3px 6px; border-bottom:1px solid var(--kiln-modal-line,rgba(255,255,255,0.06)); white-space:nowrap; color:var(--kiln-modal-text,#ccc); vertical-align:middle;";
 			nameTd.textContent = prop.name;
 
 			const valTd = document.createElement("td");
 			valTd.style.cssText =
-				"padding:3px 6px; border-bottom:1px solid rgba(255,255,255,0.06); vertical-align:middle;";
+				"padding:3px 6px; border-bottom:1px solid var(--kiln-modal-line,rgba(255,255,255,0.06)); vertical-align:middle;";
 			valTd.appendChild(getDisplayProperty(prop));
 
 			tr.append(nameTd, valTd);
@@ -311,7 +311,7 @@ export function modelTreeInspector(showDisclosures: boolean) {
 
 			const arrow = document.createElement("span");
 			arrow.style.cssText =
-				"display:inline-block; width:12px; font-size:10px; color:#888; flex-shrink:0;";
+				"display:inline-block; width:12px; font-size:10px; color:var(--kiln-modal-muted,#888); flex-shrink:0;";
 			arrow.textContent = node.children.length > 0 ? "▶" : " ";
 
 			const img = document.createElement("img");
@@ -435,8 +435,6 @@ export function modelTreeInspector(showDisclosures: boolean) {
 	thumbnailCard.append(triggerButton);
 }
 
-const MAX_MODEL_BYTES = 40 * 1024 * 1024;
-
 function readAsBase64(file: File): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
@@ -450,8 +448,9 @@ async function getModelFileError(file: File): Promise<string | null> {
 	if (!file.name.toLowerCase().endsWith(".ptmd")) {
 		return "Choose a .ptmd model file.";
 	}
-	if (file.size > MAX_MODEL_BYTES) {
-		return "Model files must be 40 MB or smaller.";
+	const { limits } = await getConfig();
+	if (file.size > limits.maxModelBytes) {
+		return `Model files must be ${+(limits.maxModelBytes / (1024 * 1024)).toFixed(1)} MB or smaller.`;
 	}
 	const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
 	const isZip = [0x50, 0x4b, 0x03, 0x04].every((byte, i) => header[i] === byte);

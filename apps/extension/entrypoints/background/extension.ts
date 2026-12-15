@@ -423,8 +423,9 @@ onMessage("showBannedUserAlert", ({ data: user, sender }) =>
 						"position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:2147483647;display:flex;align-items:center;justify-content:center;font-family:sans-serif;";
 
 					const modal = document.createElement("div");
+					modal.className = "kiln-banned-modal";
 					modal.style.cssText =
-						"background:#1e1e1e;color:#fff;padding:24px;border-radius:8px;max-width:400px;width:90%;text-align:center;";
+						"background:var(--kiln-modal-bg,#1e1e1e);color:var(--kiln-modal-text,#fff);padding:24px;border-radius:8px;max-width:400px;width:90%;text-align:center;";
 					modal.innerHTML = `<h2 style="margin-top:0;color:#dc3545;">User Banned</h2>${bodyHtml}`;
 
 					const button = document.createElement("button");
@@ -1376,6 +1377,43 @@ onMessage("syncPublicOutfits", ({ data: { userId, outfits } }) =>
 		expireKVCache("userProfile", String(userId));
 		return result;
 	}),
+);
+
+onMessage("syncPolytoriaBlocks", ({ data: { userId, userIds } }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}me/polytoria-blocks`,
+				z.object({ success: z.boolean() }),
+				{
+					method: "PUT",
+					headers: {
+						Authorization: `Bearer ${token}`,
+						"x-kiln-version": browser.runtime.getManifest().version,
+					},
+					body: JSON.stringify({ userIds }),
+				},
+			),
+		),
+	),
+);
+
+onMessage("clearPolytoriaBlocks", ({ data: userId }) =>
+	handle(async () =>
+		withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}me/polytoria-blocks`,
+				z.object({ success: z.boolean() }),
+				{
+					method: "DELETE",
+					headers: {
+						Authorization: `Bearer ${token}`,
+						"x-kiln-version": browser.runtime.getManifest().version,
+					},
+				},
+			),
+		),
+	),
 );
 
 onMessage("clearPublicOutfits", ({ data: userId }) =>

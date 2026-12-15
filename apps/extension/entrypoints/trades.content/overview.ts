@@ -631,20 +631,20 @@ export async function tradeManager(user: UserDetails) {
 
 	function renderItemImgs(srcs: string[]): string {
 		if (!srcs.length)
-			return `<span style="color:#555;font-size:0.75rem;">—</span>`;
+			return `<span style="color:var(--kiln-modal-muted,#555);font-size:0.75rem;">—</span>`;
 		return srcs
 			.map(
 				(src) =>
 					`<img src="${escapeHtml(src)}" width="36" height="36"
-						style="border-radius:50%;border:1px solid #333;background:#222;" />`,
+						style="border-radius:50%;border:1px solid var(--kiln-modal-line,#333);background:var(--kiln-modal-inset,#222);" />`,
 			)
 			.join("");
 	}
 
 	function formatValue(value: number | null | undefined): string {
-		if (value === undefined) return `<span style="color:#555;">—</span>`;
-		if (value === null) return `<span style="color:#555;">?</span>`;
-		const color = value > 0 ? "#4caf50" : value < 0 ? "#f44336" : "#aaa";
+		if (value === undefined) return `<span style="color:var(--kiln-modal-muted,#555);">—</span>`;
+		if (value === null) return `<span style="color:var(--kiln-modal-muted,#555);">?</span>`;
+		const color = value > 0 ? "#4caf50" : value < 0 ? "#f44336" : "var(--kiln-modal-muted,#aaa)";
 		const prefix = value > 0 ? "+" : "";
 		return `<span style="color:${color};font-size:0.8rem;white-space:nowrap;">${prefix}${value.toLocaleString()}</span>`;
 	}
@@ -688,10 +688,10 @@ export async function tradeManager(user: UserDetails) {
 
 	function renderModal() {
 		const tabBtn = (id: string, label: string, active: boolean) =>
-			`<button id="${id}" style="background:${active ? "#2a2a2a" : "transparent"};border:1px solid ${active ? "#484848" : "transparent"};border-radius:6px;color:${active ? "#fff" : "#666"};cursor:pointer;padding:4px 12px;font-size:0.8rem;">${label}</button>`;
+			`<button id="${id}" style="background:${active ? "var(--kiln-modal-hover,#2a2a2a)" : "transparent"};border:1px solid ${active ? "var(--kiln-modal-border,#484848)" : "transparent"};border-radius:6px;color:${active ? "var(--kiln-modal-text,#fff)" : "var(--kiln-modal-muted,#666)"};cursor:pointer;padding:4px 12px;font-size:0.8rem;">${label}</button>`;
 
 		const tabBar = `
-			<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;border-bottom:1px solid #333;padding-bottom:8px;">
+			<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;border-bottom:1px solid var(--kiln-modal-line,#333);padding-bottom:8px;">
 				${tabBtn("kiln-tab-inbound", `Inbound`, activeTab === "inbound")}
 				${tabBtn("kiln-tab-outbound", `Outbound`, activeTab === "outbound")}
 				${tabBtn("kiln-tab-completed", `Completed`, activeTab === "completed")}
@@ -766,34 +766,34 @@ export async function tradeManager(user: UserDetails) {
 						const serialInfo =
 							entry.serials === null
 								? `<span style="color:#4a9eff;font-size:0.75rem;">All copies</span>`
-								: `<span style="color:#aaa;font-size:0.75rem;">Serials: ${entry.serials.slice(0, 6).join(", ")}${entry.serials.length > 6 ? ` +${entry.serials.length - 6} more` : ""}</span>`;
+								: `<span style="color:var(--kiln-modal-muted,#aaa);font-size:0.75rem;">Serials: ${entry.serials.slice(0, 6).join(", ")}${entry.serials.length > 6 ? ` +${entry.serials.length - 6} more` : ""}</span>`;
 						const img = details?.thumbnail
-							? `<img src="${escapeHtml(details.thumbnail)}" width="36" height="36" style="border-radius:6px;object-fit:cover;background:#222;flex-shrink:0;">`
-							: `<div style="width:36px;height:36px;border-radius:6px;background:#222;flex-shrink:0;"></div>`;
+							? `<img src="${escapeHtml(details.thumbnail)}" width="36" height="36" style="border-radius:6px;object-fit:cover;background:var(--kiln-modal-inset,#222);flex-shrink:0;">`
+							: `<div style="width:36px;height:36px;border-radius:6px;background:var(--kiln-modal-inset,#222);flex-shrink:0;"></div>`;
 						return `
-						<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #222;">
+						<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--kiln-modal-line,#222);">
 							<div style="display:flex;align-items:center;gap:10px;">
 								${img}
 								<div>
-									<div style="color:#fff;font-size:0.85rem;">${details ? escapeHtml(details.name) : `<span style="color:#555;font-size:0.8rem;">Item #${entry.itemId}</span>`}</div>
+									<div style="color:var(--kiln-modal-text,#fff);font-size:0.85rem;">${details ? escapeHtml(details.name) : `<span style="color:var(--kiln-modal-muted,#555);font-size:0.8rem;">Item #${entry.itemId}</span>`}</div>
 									${serialInfo}
 								</div>
 							</div>
 							<button class="btn btn-sm px-3 kiln-ts-unmark-nft" data-item-id="${entry.itemId}"
-								style="border:1px solid #555;background:transparent;color:#aaa;white-space:nowrap;">Unmark</button>
+								style="border:1px solid var(--kiln-modal-border,#555);background:transparent;color:var(--kiln-modal-muted,#aaa);white-space:nowrap;">Unmark</button>
 						</div>`;
 					})
 					.join("") ||
-				`<div style="padding:18px;text-align:center;color:#555;font-size:0.85rem;">
+				`<div style="padding:18px;text-align:center;color:var(--kiln-modal-muted,#555);font-size:0.85rem;">
 					<img class="mb-3" src="${sadFace}" width="75" height="75" style="filter: grayscale(1)">
 					<p class="text-muted mb-0">You don't have any items marked as "not for trade".</p>
 				</div>`;
 
 			modal.innerHTML = `
 				<span class="badge bg-warning mb-2">KILN</span>
-				<button id="kiln-ts-close" style="background:transparent;border:1px solid #484848;border-radius:8px;color:#aaa;cursor:pointer;padding:4px 10px;float:right;">✕</button>
+				<button id="kiln-ts-close" style="background:transparent;border:1px solid var(--kiln-modal-border,#484848);border-radius:8px;color:var(--kiln-modal-muted,#aaa);cursor:pointer;padding:4px 10px;float:right;">✕</button>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-					<h5 style="color:#fff;margin:0;">Trade Manager</h5>
+					<h5 style="color:var(--kiln-modal-text,#fff);margin:0;">Trade Manager</h5>
 				</div>
 				${tabBar}
 				${rows}
@@ -830,29 +830,29 @@ export async function tradeManager(user: UserDetails) {
 					.map((itemId) => {
 						const details = nftItemDetails.get(itemId);
 						const img = details?.thumbnail
-							? `<img src="${escapeHtml(details.thumbnail)}" width="36" height="36" style="border-radius:6px;object-fit:cover;background:#222;flex-shrink:0;">`
-							: `<div style="width:36px;height:36px;border-radius:6px;background:#222;flex-shrink:0;"></div>`;
+							? `<img src="${escapeHtml(details.thumbnail)}" width="36" height="36" style="border-radius:6px;object-fit:cover;background:var(--kiln-modal-inset,#222);flex-shrink:0;">`
+							: `<div style="width:36px;height:36px;border-radius:6px;background:var(--kiln-modal-inset,#222);flex-shrink:0;"></div>`;
 						return `
-						<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #222;">
+						<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--kiln-modal-line,#222);">
 							<div style="display:flex;align-items:center;gap:10px;">
 								${img}
-								<div style="color:#fff;font-size:0.85rem;">${details ? escapeHtml(details.name) : `<span style="color:#555;font-size:0.8rem;">Item #${itemId}</span>`}</div>
+								<div style="color:var(--kiln-modal-text,#fff);font-size:0.85rem;">${details ? escapeHtml(details.name) : `<span style="color:var(--kiln-modal-muted,#555);font-size:0.8rem;">Item #${itemId}</span>`}</div>
 							</div>
 							<button class="btn btn-sm px-3 kiln-ts-unmark-nlf" data-item-id="${itemId}"
-								style="border:1px solid #555;background:transparent;color:#aaa;white-space:nowrap;">Unmark</button>
+								style="border:1px solid var(--kiln-modal-border,#555);background:transparent;color:var(--kiln-modal-muted,#aaa);white-space:nowrap;">Unmark</button>
 						</div>`;
 					})
 					.join("") ||
-				`<div style="padding:18px;text-align:center;color:#555;font-size:0.85rem;">
+				`<div style="padding:18px;text-align:center;color:var(--kiln-modal-muted,#555);font-size:0.85rem;">
 					<img class="mb-3" src="${sadFace}" width="75" height="75" style="filter: grayscale(1)">
 					<p class="text-muted mb-0">You don't have any items marked as "not looking for".</p>
 				</div>`;
 
 			modal.innerHTML = `
 				<span class="badge bg-warning mb-2">KILN</span>
-				<button id="kiln-ts-close" style="background:transparent;border:1px solid #484848;border-radius:8px;color:#aaa;cursor:pointer;padding:4px 10px;float:right;">✕</button>
+				<button id="kiln-ts-close" style="background:transparent;border:1px solid var(--kiln-modal-border,#484848);border-radius:8px;color:var(--kiln-modal-muted,#aaa);cursor:pointer;padding:4px 10px;float:right;">✕</button>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-					<h5 style="color:#fff;margin:0;">Trade Manager</h5>
+					<h5 style="color:var(--kiln-modal-text,#fff);margin:0;">Trade Manager</h5>
 				</div>
 				${tabBar}
 				${rows}
@@ -889,26 +889,26 @@ export async function tradeManager(user: UserDetails) {
 					.map((id) => {
 						const name = blockedUsernames.get(id);
 						return `
-						<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #222;">
+						<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--kiln-modal-line,#222);">
 							<div>
-								<span style="color:#fff;font-size:0.85rem;">${name ? escapeHtml(name) : `<span style="color:#555;font-size:0.8rem;">Loading…</span>`}</span>
-								<span style="color:#555;font-size:0.75rem;margin-left:6px;">#${id}</span>
+								<span style="color:var(--kiln-modal-text,#fff);font-size:0.85rem;">${name ? escapeHtml(name) : `<span style="color:var(--kiln-modal-muted,#555);font-size:0.8rem;">Loading…</span>`}</span>
+								<span style="color:var(--kiln-modal-muted,#555);font-size:0.75rem;margin-left:6px;">#${id}</span>
 							</div>
 							<button class="btn btn-sm px-3 kiln-ts-unblock-user" data-user-id="${id}"
-								style="border:1px solid #555;background:transparent;color:#aaa;">Unblock</button>
+								style="border:1px solid var(--kiln-modal-border,#555);background:transparent;color:var(--kiln-modal-muted,#aaa);">Unblock</button>
 						</div>`;
 					})
 					.join("") ||
-				`<div style="padding:18px;text-align:center;color:#555;font-size:0.85rem;">
+				`<div style="padding:18px;text-align:center;color:var(--kiln-modal-muted,#555);font-size:0.85rem;">
 					<img class="mb-3" src="${sadFace}" width="75" height="75" style="filter: grayscale(1)">
 					<p class="text-muted mb-0">You don't have any traders blocked.</p>
 				</div>`;
 
 			modal.innerHTML = `
 				<span class="badge bg-warning mb-2">KILN</span>
-				<button id="kiln-ts-close" style="background:transparent;border:1px solid #484848;border-radius:8px;color:#aaa;cursor:pointer;padding:4px 10px;float:right;">✕</button>
+				<button id="kiln-ts-close" style="background:transparent;border:1px solid var(--kiln-modal-border,#484848);border-radius:8px;color:var(--kiln-modal-muted,#aaa);cursor:pointer;padding:4px 10px;float:right;">✕</button>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-					<h5 style="color:#fff;margin:0;">Trade Manager</h5>
+					<h5 style="color:var(--kiln-modal-text,#fff);margin:0;">Trade Manager</h5>
 				</div>
 				${tabBar}
 				${rows}
@@ -954,17 +954,17 @@ export async function tradeManager(user: UserDetails) {
 						: 0;
 			modal.innerHTML = `
 				<span class="badge bg-warning mb-2">KILN</span>
-				<button id="kiln-ts-close" style="background:transparent;border:1px solid #484848;border-radius:8px;color:#aaa;cursor:pointer;padding:4px 10px;float:right;">✕</button>
+				<button id="kiln-ts-close" style="background:transparent;border:1px solid var(--kiln-modal-border,#484848);border-radius:8px;color:var(--kiln-modal-muted,#aaa);cursor:pointer;padding:4px 10px;float:right;">✕</button>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-					<h5 style="color:#fff;margin:0;">Trade Manager</h5>
+					<h5 style="color:var(--kiln-modal-text,#fff);margin:0;">Trade Manager</h5>
 				</div>
 				${tabBar}
 				<div style="text-align:center;padding:40px 0;">
-					<div style="color:#aaa;font-size:0.9rem;margin-bottom:8px;">${phaseLabel}</div>
-					<div style="color:#666;font-size:0.8rem;">
+					<div style="color:var(--kiln-modal-muted,#aaa);font-size:0.9rem;margin-bottom:8px;">${phaseLabel}</div>
+					<div style="color:var(--kiln-modal-muted,#666);font-size:0.8rem;">
 						${scrapeProgress.phase === "valuating" ? "" : `${scrapeProgress.current} / ${scrapeProgress.total} pages`}
 					</div>
-					<div style="margin-top:16px;height:4px;background:#333;border-radius:2px;overflow:hidden;">
+					<div style="margin-top:16px;height:4px;background:var(--kiln-modal-inset,#333);border-radius:2px;overflow:hidden;">
 						<div style="height:100%;width:${progressPct}%;background:#4a9eff;border-radius:2px;transition:width 0.2s ease;"></div>
 					</div>
 				</div>
@@ -984,15 +984,15 @@ export async function tradeManager(user: UserDetails) {
 				: 0;
 			modal.innerHTML = `
 				<span class="badge bg-warning mb-2">KILN</span>
-				<button id="kiln-ts-close" style="background:transparent;border:1px solid #484848;border-radius:8px;color:#aaa;cursor:pointer;padding:4px 10px;float:right;">✕</button>
+				<button id="kiln-ts-close" style="background:transparent;border:1px solid var(--kiln-modal-border,#484848);border-radius:8px;color:var(--kiln-modal-muted,#aaa);cursor:pointer;padding:4px 10px;float:right;">✕</button>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-					<h5 style="color:#fff;margin:0;">Trade Manager</h5>
+					<h5 style="color:var(--kiln-modal-text,#fff);margin:0;">Trade Manager</h5>
 				</div>
 				${tabBar}
 				<div style="text-align:center;padding:40px 0;">
-					<div style="color:#aaa;font-size:0.9rem;margin-bottom:8px;">Scraping completed trades…</div>
-					<div style="color:#666;font-size:0.8rem;">${completedProgress.current} / ${completedProgress.total} pages</div>
-					<div style="margin-top:16px;height:4px;background:#333;border-radius:2px;overflow:hidden;">
+					<div style="color:var(--kiln-modal-muted,#aaa);font-size:0.9rem;margin-bottom:8px;">Scraping completed trades…</div>
+					<div style="color:var(--kiln-modal-muted,#666);font-size:0.8rem;">${completedProgress.current} / ${completedProgress.total} pages</div>
+					<div style="margin-top:16px;height:4px;background:var(--kiln-modal-inset,#333);border-radius:2px;overflow:hidden;">
 						<div style="height:100%;width:${progressPct}%;background:#4a9eff;border-radius:2px;transition:width 0.2s ease;"></div>
 					</div>
 				</div>
@@ -1010,15 +1010,15 @@ export async function tradeManager(user: UserDetails) {
 				: 0;
 			modal.innerHTML = `
 				<span class="badge bg-warning mb-2">KILN</span>
-				<button id="kiln-ts-close" style="background:transparent;border:1px solid #484848;border-radius:8px;color:#aaa;cursor:pointer;padding:4px 10px;float:right;">✕</button>
+				<button id="kiln-ts-close" style="background:transparent;border:1px solid var(--kiln-modal-border,#484848);border-radius:8px;color:var(--kiln-modal-muted,#aaa);cursor:pointer;padding:4px 10px;float:right;">✕</button>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-					<h5 style="color:#fff;margin:0;">Trade Manager</h5>
+					<h5 style="color:var(--kiln-modal-text,#fff);margin:0;">Trade Manager</h5>
 				</div>
 				${tabBar}
 				<div style="text-align:center;padding:40px 0;">
-					<div style="color:#aaa;font-size:0.9rem;margin-bottom:8px;">Scraping inactive trades…</div>
-					<div style="color:#666;font-size:0.8rem;">${inactiveProgress.current} / ${inactiveProgress.total} pages</div>
-					<div style="margin-top:16px;height:4px;background:#333;border-radius:2px;overflow:hidden;">
+					<div style="color:var(--kiln-modal-muted,#aaa);font-size:0.9rem;margin-bottom:8px;">Scraping inactive trades…</div>
+					<div style="color:var(--kiln-modal-muted,#666);font-size:0.8rem;">${inactiveProgress.current} / ${inactiveProgress.total} pages</div>
+					<div style="margin-top:16px;height:4px;background:var(--kiln-modal-inset,#333);border-radius:2px;overflow:hidden;">
 						<div style="height:100%;width:${progressPct}%;background:#4a9eff;border-radius:2px;transition:width 0.2s ease;"></div>
 					</div>
 				</div>
@@ -1050,7 +1050,7 @@ export async function tradeManager(user: UserDetails) {
 			? pageSlice
 					.map(
 						(t) => `
-					<tr data-trade-id="${t.tradeId}" style="border-bottom:1px solid #222;${blockedIds.has(t.userId) ? "background:#1f1400;" : selectedIds.has(t.tradeId) ? "background:#1e2a1e;" : ""}">
+					<tr data-trade-id="${t.tradeId}" style="border-bottom:1px solid var(--kiln-modal-line,#222);${blockedIds.has(t.userId) ? "background:rgba(255,159,26,0.12);" : selectedIds.has(t.tradeId) ? "background:rgba(76,175,80,0.14);" : ""}">
 						${
 							!isReadOnlyType(t.tradeType)
 								? `
@@ -1064,22 +1064,22 @@ export async function tradeManager(user: UserDetails) {
 						}
 						<td style="padding:8px 10px;">
 							<a href="/trade/view/${t.tradeId}" target="_blank"
-								style="color:#aaa;font-size:0.8rem;text-decoration:none;">#${t.tradeId}</a>
+								style="color:var(--kiln-modal-muted,#aaa);font-size:0.8rem;text-decoration:none;">#${t.tradeId}</a>
 						</td>
 						<td style="padding:8px 10px;">
 							<a href="${escapeHtml(t.userHref)}" target="_blank"
-								style="color:#fff;font-size:0.85rem;text-decoration:none;">${escapeHtml(t.username)}</a>
+								style="color:var(--kiln-modal-text,#fff);font-size:0.85rem;text-decoration:none;">${escapeHtml(t.username)}</a>
 							${blockedIds.has(t.userId) ? `<span style="font-size:0.65rem;background:#6c3a00;color:#ffb347;padding:1px 5px;border-radius:4px;margin-left:4px;">Blocked</span>` : ""}
 						</td>
 						<td style="padding:8px 10px;">
 							<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
 								<div style="display:flex;gap:3px;">${renderItemImgs(t.giving)}</div>
-								<span style="color:#666;font-size:0.8rem;">→</span>
+								<span style="color:var(--kiln-modal-muted,#666);font-size:0.8rem;">→</span>
 								<div style="display:flex;gap:3px;">${renderItemImgs(t.receiving)}</div>
 							</div>
 						</td>
 						<td style="padding:8px 10px;">${formatValue(t.value)}</td>
-						<td style="padding:8px 10px;color:#666;font-size:0.8rem;white-space:nowrap;">${escapeHtml(t.relativeDate)}</td>
+						<td style="padding:8px 10px;color:var(--kiln-modal-muted,#666);font-size:0.8rem;white-space:nowrap;">${escapeHtml(t.relativeDate)}</td>
 						<td style="padding:8px 10px;white-space:nowrap;">
 							${
 								!isReadOnlyType(t.tradeType)
@@ -1087,30 +1087,30 @@ export async function tradeManager(user: UserDetails) {
 								${t.tradeType === "inbound" ? `<button class="btn btn-success btn-sm px-3 me-1 kiln-ts-counter" data-trade-id="${t.tradeId}" data-user-id="${t.userId}">Counter</button>` : ""}
 								<button class="btn btn-danger btn-sm px-3 me-1 kiln-ts-decline" data-trade-id="${t.tradeId}">${t.tradeType === "outbound" ? "Cancel" : "Decline"}</button>
 								<button class="btn btn-sm px-2 kiln-ts-block" data-user-id="${t.userId}" data-trade-id="${t.tradeId}"
-									style="border:1px solid ${blockedIds.has(t.userId) ? "#555" : "#b36200"};background:transparent;color:${blockedIds.has(t.userId) ? "#555" : "#ffb347"};">
+									style="border:1px solid ${blockedIds.has(t.userId) ? "var(--kiln-modal-border,#555)" : "#b36200"};background:transparent;color:${blockedIds.has(t.userId) ? "var(--kiln-modal-muted,#555)" : "var(--kiln-modal-warn,#ffb347)"};">
 									${blockedIds.has(t.userId) ? "Unblock" : "Block"}
 								</button>
 							`
 									: `
 								<a href="/trade/view/${t.tradeId}" target="_blank"
 									class="btn btn-sm px-3"
-									style="border:1px solid #484848;background:transparent;color:#aaa;">View</a>
+									style="border:1px solid var(--kiln-modal-border,#484848);background:transparent;color:var(--kiln-modal-muted,#aaa);">View</a>
 							`
 							}
 						</td>
 					</tr>`,
 					)
 					.join("")
-			: `<tr><td colspan="${isReadOnlyType(activeTab as ScrapedTrade["tradeType"]) ? 6 : 7}" style="padding:24px;text-align:center;color:#555;font-size:0.85rem;">No ${activeTab} trades</td></tr>`;
+			: `<tr><td colspan="${isReadOnlyType(activeTab as ScrapedTrade["tradeType"]) ? 6 : 7}" style="padding:24px;text-align:center;color:var(--kiln-modal-muted,#555);font-size:0.85rem;">No ${activeTab} trades</td></tr>`;
 
 		const mkPageBtn = (label: string, page: number, disabled: boolean) => {
 			const isActive = page === safePage && !disabled;
 			return `<button data-page="${page}"
 				style="
-					background:${isActive ? "#3a3a3a" : "transparent"};
-					border:1px solid #484848;
+					background:${isActive ? "var(--kiln-modal-hover,#3a3a3a)" : "transparent"};
+					border:1px solid var(--kiln-modal-border,#484848);
 					border-radius:6px;
-					color:${disabled ? "#444" : "#fff"};
+					color:${disabled ? "var(--kiln-modal-border,#444)" : "var(--kiln-modal-text,#fff)"};
 					cursor:${disabled ? "default" : "pointer"};
 					padding:4px 10px;
 					font-size:0.8rem;
@@ -1133,14 +1133,14 @@ export async function tradeManager(user: UserDetails) {
 
 		modal.innerHTML = `
 			<span class="badge bg-warning mb-2">KILN</span>
-				<button id="kiln-ts-close" style="background:transparent;border:1px solid #484848;border-radius:8px;color:#aaa;cursor:pointer;padding:4px 10px;float:right;">✕</button>
+				<button id="kiln-ts-close" style="background:transparent;border:1px solid var(--kiln-modal-border,#484848);border-radius:8px;color:var(--kiln-modal-muted,#aaa);cursor:pointer;padding:4px 10px;float:right;">✕</button>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-					<h5 style="color:#fff;margin:0;">Trade Manager</h5>
+					<h5 style="color:var(--kiln-modal-text,#fff);margin:0;">Trade Manager</h5>
 				</div>
 			${tabBar}
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
 				<div style="display:flex;align-items:center;gap:10px;">
-					<small style="color:#555;">${sorted.length} ${activeTab} trades</small>
+					<small style="color:var(--kiln-modal-muted,#555);">${sorted.length} ${activeTab} trades</small>
 					${
 						hasSelection &&
 						!isReadOnlyType(activeTab as ScrapedTrade["tradeType"])
@@ -1153,8 +1153,8 @@ export async function tradeManager(user: UserDetails) {
 					}
 				</div>
 				<div style="display:flex;gap:8px;align-items:center;">
-					<label style="color:#aaa;font-size:0.8rem;">Sort:</label>
-					<select id="kiln-ts-sort" style="background:#222;border:1px solid #484848;border-radius:6px;color:#fff;font-size:0.8rem;padding:3px 8px;">
+					<label style="color:var(--kiln-modal-muted,#aaa);font-size:0.8rem;">Sort:</label>
+					<select id="kiln-ts-sort" style="background:var(--kiln-modal-inset,#222);border:1px solid var(--kiln-modal-border,#484848);border-radius:6px;color:var(--kiln-modal-text,#fff);font-size:0.8rem;padding:3px 8px;">
 						<option value="id-desc" ${sortKey === "id-desc" ? "selected" : ""}>Newest first</option>
 						<option value="id-asc" ${sortKey === "id-asc" ? "selected" : ""}>Oldest first</option>
 						<option value="username" ${sortKey === "username" ? "selected" : ""}>Username (A–Z)</option>
@@ -1166,7 +1166,7 @@ export async function tradeManager(user: UserDetails) {
 
 			<table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
 				<thead>
-					<tr style="border-bottom:1px solid #333;">
+					<tr style="border-bottom:1px solid var(--kiln-modal-line,#333);">
 						${
 							!isReadOnlyType(activeTab as ScrapedTrade["tradeType"])
 								? `
@@ -1177,12 +1177,12 @@ export async function tradeManager(user: UserDetails) {
 						`
 								: ""
 						}
-						<th style="padding:6px 10px;text-align:left;color:#555;font-size:0.75rem;font-weight:500;white-space:nowrap;">Trade ID</th>
-						<th style="padding:6px 10px;text-align:left;color:#555;font-size:0.75rem;font-weight:500;">Trader</th>
-						<th style="padding:6px 10px;text-align:left;color:#555;font-size:0.75rem;font-weight:500;">Items</th>
-						<th style="padding:6px 10px;text-align:left;color:#555;font-size:0.75rem;font-weight:500;">Value</th>
-						<th style="padding:6px 10px;text-align:left;color:#555;font-size:0.75rem;font-weight:500;white-space:nowrap;">Date</th>
-						<th style="padding:6px 10px;text-align:left;color:#555;font-size:0.75rem;font-weight:500;">Actions</th>
+						<th style="padding:6px 10px;text-align:left;color:var(--kiln-modal-muted,#555);font-size:0.75rem;font-weight:500;white-space:nowrap;">Trade ID</th>
+						<th style="padding:6px 10px;text-align:left;color:var(--kiln-modal-muted,#555);font-size:0.75rem;font-weight:500;">Trader</th>
+						<th style="padding:6px 10px;text-align:left;color:var(--kiln-modal-muted,#555);font-size:0.75rem;font-weight:500;">Items</th>
+						<th style="padding:6px 10px;text-align:left;color:var(--kiln-modal-muted,#555);font-size:0.75rem;font-weight:500;">Value</th>
+						<th style="padding:6px 10px;text-align:left;color:var(--kiln-modal-muted,#555);font-size:0.75rem;font-weight:500;white-space:nowrap;">Date</th>
+						<th style="padding:6px 10px;text-align:left;color:var(--kiln-modal-muted,#555);font-size:0.75rem;font-weight:500;">Actions</th>
 					</tr>
 				</thead>
 				<tbody>${rowsHtml}</tbody>
@@ -1196,7 +1196,7 @@ export async function tradeManager(user: UserDetails) {
 					${mkPageBtn("›", safePage + 1, safePage === totalPages)}
 					${mkPageBtn("»", totalPages, safePage === totalPages)}
 				</div>
-				<small style="color:#555;font-size:0.75rem;">Page ${safePage} of ${totalPages}</small>
+				<small style="color:var(--kiln-modal-muted,#555);font-size:0.75rem;">Page ${safePage} of ${totalPages}</small>
 			</div>
 		`;
 

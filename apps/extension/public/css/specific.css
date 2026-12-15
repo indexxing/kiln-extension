@@ -106,17 +106,79 @@ body:has(.kiln-extension-modal[open]) {
 	overflow: hidden;
 }
 
+.kiln-extension-modal,
+.kiln-palette,
+.kiln-banned-modal {
+	--kiln-modal-bg: #181818;
+	--kiln-modal-border: #484848;
+	--kiln-modal-inset: #252525;
+	--kiln-modal-text: #fff;
+	--kiln-modal-muted: #adb5bd;
+	--kiln-modal-line: rgba(255, 255, 255, 0.15);
+	--kiln-modal-hover: rgba(255, 255, 255, 0.08);
+	--kiln-modal-glow: transparent;
+	--kiln-modal-backdrop: rgba(0, 0, 0, 0.73);
+}
+
+:where(html[data-theme="winter"]) .kiln-extension-modal,
+:where(html[data-theme="winter"]) .kiln-palette,
+:where(html[data-theme="winter"]) .kiln-banned-modal {
+	--kiln-modal-bg: #fbfdff;
+	--kiln-modal-card: #fff;
+	--kiln-modal-border: #b1d1e8;
+	--kiln-modal-inset: #e2eef8;
+	--kiln-modal-text: #12304a;
+	--kiln-modal-muted: #4f6f8a;
+	--kiln-modal-line: rgba(18, 48, 74, 0.15);
+	--kiln-modal-hover: rgba(58, 128, 179, 0.12);
+	--kiln-modal-glow: rgba(116, 183, 226, 0.3);
+	--kiln-modal-backdrop: rgba(20, 60, 100, 0.55);
+	--kiln-modal-warn: #a35a00;
+}
+
 .kiln-extension-modal::backdrop {
-	background: rgba(0, 0, 0, 0.73);
+	background: var(--kiln-modal-backdrop, rgba(0, 0, 0, 0.73));
+}
+
+html[data-theme="winter"] .kiln-extension-modal :is(h1, h2, h3, h4, h5, h6),
+html[data-theme="winter"] .kiln-extension-modal .form-check-label,
+html[data-theme="winter"] :is(.kiln-extension-modal, .kiln-palette) .text-white:not(.btn, .badge) {
+	color: var(--kiln-modal-text) !important;
+}
+
+html[data-theme="winter"] .kiln-extension-modal .card {
+	background-color: var(--kiln-modal-card);
+	border-color: var(--kiln-modal-border);
+	color: var(--kiln-modal-text);
+}
+
+html[data-theme="winter"] .kiln-extension-modal .border-secondary {
+	border-color: var(--kiln-modal-border) !important;
+}
+
+html[data-theme="winter"] .kiln-extension-modal .text-muted {
+	color: var(--kiln-modal-muted) !important;
+}
+
+html[data-theme="winter"] .kiln-extension-modal .bg-dark:not(.badge) {
+	background-color: var(--kiln-modal-inset) !important;
+	color: var(--kiln-modal-text);
+}
+
+html[data-theme="winter"] :is(.kiln-extension-modal, .kiln-palette) {
+	box-shadow:
+		inset 0 0 0 1px var(--kiln-modal-line),
+		inset 0 60px 50px -44px var(--kiln-modal-glow),
+		0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
 .kiln-extension-modal {
 	width: min(450px, 90vw);
-	border: 1px solid #484848;
-	background-color: #181818;
+	border: 1px solid var(--kiln-modal-border);
+	background-color: var(--kiln-modal-bg);
 	border-radius: 20px;
 	padding: 16px;
-	color: #fff;
+	color: var(--kiln-modal-text);
 }
 
 .kiln-extension-modal.kiln-modal--lg {
@@ -461,23 +523,23 @@ body:has(.kiln-palette[open]) {
 }
 
 .kiln-palette::backdrop {
-	background: rgba(0, 0, 0, 0.73);
+	background: var(--kiln-modal-backdrop, rgba(0, 0, 0, 0.73));
 }
 
 .kiln-palette {
 	width: min(640px, 94vw);
 	margin: 12vh auto auto;
 	padding: 0;
-	border: 1px solid #484848;
-	background-color: #181818;
+	border: 1px solid var(--kiln-modal-border);
+	background-color: var(--kiln-modal-bg);
 	border-radius: 12px;
-	color: #fff;
+	color: var(--kiln-modal-text);
 	overflow: hidden;
 }
 
 .kiln-palette .border-top,
 .kiln-palette .border-bottom {
-	border-color: #484848 !important;
+	border-color: var(--kiln-modal-border) !important;
 }
 
 .kiln-palette-results {
@@ -497,7 +559,7 @@ body:has(.kiln-palette[open]) {
 }
 
 .kiln-palette-item.active {
-	background-color: rgba(255, 255, 255, 0.08);
+	background-color: var(--kiln-modal-hover);
 	color: inherit;
 }
 
@@ -505,7 +567,7 @@ body:has(.kiln-palette[open]) {
 	flex-shrink: 0;
 	height: 36px;
 	object-fit: cover;
-	background-color: #252525;
+	background-color: var(--kiln-modal-inset);
 }
 
 .kiln-palette-img--round {
@@ -531,8 +593,8 @@ body:has(.kiln-palette[open]) {
 	width: 36px;
 	height: 36px;
 	border-radius: 8px;
-	background-color: #252525;
-	color: #adb5bd;
+	background-color: var(--kiln-modal-inset);
+	color: var(--kiln-modal-muted);
 }
 
 .kiln-pm {
@@ -1537,6 +1599,59 @@ a.kiln-pm-sender:hover {
 	right: 0;
 }
 
+:where(html[data-theme="winter"]) .nav-sidebar-cont .nav-sidebar {
+	background: linear-gradient(
+		180deg,
+		var(--kiln-sidebar-top, #74b7e2),
+		var(--kiln-sidebar-bottom, #4a97cc)
+	);
+	box-shadow:
+		inset -1px 0 var(--kiln-sidebar-edge, #3a80b3),
+		2px 0 6px var(--kiln-sidebar-shadow, rgba(20, 70, 120, 0.25));
+}
+
+:where(html[data-theme="winter"]) .nav-sidebar.sidebar-plus,
+:where(html[data-theme="winter"]) .nav-sidebar.sidebar-plusdx {
+	background: linear-gradient(
+		180deg,
+		var(--kiln-sidebar-top, #74b7e2),
+		var(--kiln-sidebar-bottom, #4a97cc)
+	) !important;
+}
+
+:where(html[data-theme="winter"]) .nav-sidebar img {
+	filter: brightness(0) invert(1) !important;
+}
+
+:where(html[data-theme="winter"]) .nav-sidebar-button:not(.nav-sidebar-upgrade-button) {
+	background-color: var(--kiln-sidebar-button, rgba(255, 255, 255, 0.18));
+	background-image: linear-gradient(
+		180deg,
+		rgba(255, 255, 255, 0.24),
+		rgba(255, 255, 255, 0)
+	);
+	background-origin: border-box;
+	border-color: var(--kiln-sidebar-button-border, rgba(255, 255, 255, 0.45));
+	box-shadow:
+		inset 0 1px rgba(255, 255, 255, 0.3),
+		0 1px 2px rgba(20, 60, 100, 0.25);
+	color: #fff;
+}
+
+:where(html[data-theme="winter"]) .nav-sidebar-button:not(.nav-sidebar-upgrade-button):hover {
+	background-color: var(--kiln-sidebar-button-hover, rgba(255, 255, 255, 0.34));
+	border-color: var(--kiln-sidebar-button-border-hover, #fff);
+}
+
+:where(html[data-theme="winter"]) .nav-sidebar-upgrade-button {
+	color: #fff;
+}
+
+:where(html[data-theme="winter"]) .nav-sidebar-text {
+	color: #fff;
+	text-shadow: 0 1px 1px rgba(20, 60, 100, 0.45);
+}
+
 html[data-theme="winter"] .nav-topbar .navbar-brand img {
 	filter: brightness(0) invert(1);
 }
@@ -1553,7 +1668,7 @@ html[data-theme="winter"] :is(#kiln-about, #kiln-prefs, #kiln-changelog, #kiln-s
 	margin-top: 0;
 }
 
-html[data-theme="winter"] .card.card.card:not(.card .card) > :is(.card-header, .card-body):first-child {
+html[data-theme="winter"] .card.card.card:not(.card .card, .place-card) > :is(.card-header, .card-body):first-child {
 	padding-top: 1.35rem !important;
 }
 

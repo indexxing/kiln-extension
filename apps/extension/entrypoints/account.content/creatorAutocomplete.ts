@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { Extension } from "@kiln/schemas";
+import { searchUnblockedUsers } from "@/utils/polytoriaBlocks";
 
 type User = Extension.ActivitySearchApi["data"][number];
 
@@ -103,7 +104,7 @@ export function creatorAutocomplete(
 
 		debounceTimer = setTimeout(async () => {
 			const currentRequest = ++requestId;
-			const result = await sendMessage("searchUsersByActivity", query);
+			const result = await searchUnblockedUsers(query);
 			if (currentRequest !== requestId) return;
 			if (!result.ok || result.data.length === 0) return;
 			users = result.data.slice(0, 8);

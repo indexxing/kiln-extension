@@ -18,6 +18,10 @@ import type { PolyTrack } from "@kiln/schemas";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
 import { sendMessage } from "@/utils/messaging";
+import {
+	getBlockedUserIds,
+	searchUnblockedUsers,
+} from "@/utils/polytoriaBlocks";
 import type { ForumSearchFilters } from "@/utils/types";
 import {
 	formatNotificationRelativeTime,
@@ -384,7 +388,7 @@ export async function advancedForumSearch(
 		const trimmed = text.trim();
 		if (trimmed.length < 2) return [];
 
-		const result = await sendMessage("searchUsersByActivity", trimmed);
+		const result = await searchUnblockedUsers(trimmed);
 		if (!result.ok) return [];
 		return result.data.map((user) => ({
 			id: user.userId,
@@ -674,9 +678,13 @@ export async function advancedForumSearch(
 	const filterEntries = async (
 		entries: PolyTrack.ForumEntry[],
 	): Promise<PolyTrack.ForumEntry[]> => {
-		if (!excludeAiBotsCheckbox.checked) return entries;
+		const blocked = await getBlockedUserIds();
+		const visible = entries.filter(
+			(entry) => !blocked.has(entry.author.polytoriaId),
+		);
+		if (!excludeAiBotsCheckbox.checked) return visible;
 		const aiUserIds = await getAiUserIds();
-		return entries.filter((entry) => !aiUserIds.has(entry.author.polytoriaId));
+		return visible.filter((entry) => !aiUserIds.has(entry.author.polytoriaId));
 	};
 
 	let nextPage: number | null = null;

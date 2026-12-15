@@ -19,6 +19,7 @@ import errorIcon from "@/assets/error.svg";
 import { type AliasSearchResult, searchAliases } from "@/utils/aliasSearch";
 import { safeHttpUrl } from "@/utils/escapeHtml";
 import { sendMessage } from "@/utils/messaging";
+import { getBlockedUserIds } from "@/utils/polytoriaBlocks";
 import { kilnDisclosureBadgeHtml } from "@/utils/utilities";
 
 type GroupId =
@@ -244,6 +245,16 @@ async function fetchItems(query: string, limit: number): Promise<Groups> {
 			icon: null,
 			href: `/store/${item.id}`,
 		})),
+	};
+}
+
+function withoutBlockedUsers(groups: Groups, blocked: Set<number>): Groups {
+	if (!groups.users) return groups;
+	return {
+		...groups,
+		users: groups.users.filter(
+			(entry) => !blocked.has(Number(entry.href.match(/^\/users\/(\d+)/)?.[1])),
+		),
 	};
 }
 
@@ -488,11 +499,13 @@ function createPalette(showDisclosures: boolean, useAliases: boolean) {
 		failed = 0;
 
 		if (useAliases && (filter === "all" || filter === "users")) {
-			searchAliases(query).then((matches) => {
-				if (token !== requestId) return;
-				aliased = matches;
-				render();
-			});
+			Promise.all([searchAliases(query), getBlockedUserIds()]).then(
+				([matches, blocked]) => {
+					if (token !== requestId) return;
+					aliased = matches.filter((user) => !blocked.has(user.userId));
+					render();
+				},
+			);
 		}
 
 		for (const lane of lanes) {
@@ -501,9 +514,10 @@ function createPalette(showDisclosures: boolean, useAliases: boolean) {
 					? fetchItems(query, limit)
 					: fetchPolyTrackLane(query, lane, limit);
 
-			request
-				.then((groups) => {
-					if (token === requestId) results = { ...results, ...groups };
+			Promise.all([request, getBlockedUserIds()])
+				.then(([groups, blocked]) => {
+					if (token === requestId)
+						results = { ...results, ...withoutBlockedUsers(groups, blocked) };
 				})
 				.catch(() => {
 					if (token === requestId) failed++;

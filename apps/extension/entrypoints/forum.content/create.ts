@@ -15,7 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { Extension } from "@kiln/schemas";
-import { sendMessage } from "@/utils/messaging";
+import { searchUnblockedUsers } from "@/utils/polytoriaBlocks";
 import {
 	_forumDrafts,
 	_forumImages,
@@ -441,7 +441,7 @@ export function forumMentionSelector() {
 
 	const searchUsers = async (query: string) => {
 		const currentRequest = ++requestId;
-		const result = await sendMessage("searchUsersByActivity", query);
+		const result = await searchUnblockedUsers(query);
 		if (currentRequest !== requestId) return;
 
 		const token = findMentionToken();

@@ -53,9 +53,16 @@ export type ProfileThemeExtras = {
 
 export const DEFAULT_MAX_STICKERS = 30;
 export const DEFAULT_MAX_NOTES = 10;
-export const MAX_VIDEOS = 2;
-export const MAX_MUSIC_TRACKS = 20;
+export let maxVideos = 2;
+export let maxMusicTracks = 20;
 export const MAX_MUSIC_TITLE = 60;
+
+export function setProfileMediaLimits(
+	limits: Extension.ExtensionConfig["limits"],
+) {
+	maxVideos = limits.maxProfileThemeVideos;
+	maxMusicTracks = limits.maxProfileThemeMusicTracks;
+}
 
 export function parsePolytoriaAudioId(input: string): number | null {
 	const value = input.trim();
@@ -616,7 +623,7 @@ function renderNotes() {
 function renderVideos() {
 	const videos = (current?.videos ?? [])
 		.filter((v) => YOUTUBE_ID.test(v.videoId))
-		.slice(0, MAX_VIDEOS);
+		.slice(0, maxVideos);
 	const existing = document.getElementById(VIDEOS_ID);
 
 	if (videos.length === 0) {
@@ -690,7 +697,7 @@ function renderMusic() {
 				typeof t.title === "string" &&
 				t.title.trim(),
 		)
-		.slice(0, MAX_MUSIC_TRACKS);
+		.slice(0, maxMusicTracks);
 	const existing = document.getElementById(MUSIC_ID);
 
 	if (tracks.length === 0) {

@@ -23,7 +23,6 @@ export const RECAP_BACKGROUNDS = {
 	summerBeach: `${BLOG}2026/08/summer-sale-render.png`,
 	desertTown: `${BLOG}2024/12/image_2024-12-22_173106014.png`,
 	snowCamp: `${BLOG}2024/12/IMG_1469.png`,
-	fireplace: `${BLOG}2023/12/showcase18.png`,
 	beachPier: `${BLOG}2023/08/Render5.png`,
 	nightHouse: `${BLOG}2022/10/PolytoriaShowcase14.png`,
 	foggyShip: `${BLOG}2025/04/thubm.png`,

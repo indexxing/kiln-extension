@@ -445,6 +445,8 @@ export interface TradeTemplateItem {
 export interface TradeTemplate {
 	yours: TradeTemplateItem[];
 	theirs: TradeTemplateItem[];
+	yoursBricks?: number;
+	theirsBricks?: number;
 }
 
 export const _tradeTemplates = storage.defineItem<(TradeTemplate | null)[]>(
@@ -691,6 +693,21 @@ export const _messageSoundMarks = storage.defineItem<
 export const _reportedOutfits = storage.defineItem<
 	Record<number, { signature: string; checkedAt: number; uploadedAt: number }>
 >("local:reportedOutfits", {
+	fallback: {},
+	version: 1,
+});
+
+export const _reportedBlocks = storage.defineItem<
+	Record<
+		number,
+		{
+			userIds: number[];
+			signature: string;
+			checkedAt: number;
+			uploadedAt: number;
+		}
+	>
+>("local:reportedBlocks", {
 	fallback: {},
 	version: 1,
 });

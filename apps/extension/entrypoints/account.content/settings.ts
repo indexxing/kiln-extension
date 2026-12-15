@@ -18,10 +18,21 @@ import errorIcon from "@/assets/error.svg";
 import data from "@/public/preferences.json";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
-import type { FeatureId } from "@/utils/featureIds.generated";
-import { playMessageSound } from "@/utils/messageSound";
 import { sendMessage } from "@/utils/messaging";
-import { parsePolytoriaAudioId } from "@/utils/profileThemeExtras";
+import { BLOCKED_LIST_FEATURE } from "@/utils/polytoriaBlocks";
+import {
+	applyThemeCreatorState,
+	type CategoryData,
+	compareSettings,
+	createSettingRow,
+	isSettingAvailable,
+	isSettingChanged,
+	restoreSetting,
+	type SettingData,
+	turnOffSetting,
+	updateRowBorders,
+} from "@/utils/preferenceRows";
+import { runFeature } from "@/utils/runFeature";
 import {
 	_condensedTabBars,
 	_errorLog,
@@ -31,22 +42,19 @@ import {
 	_requestLog,
 	_requestLogEnabled,
 	_reviewUpvoteThreshold,
-	_savedThemes,
 	_showKilnDisclosures,
 	_sideProjectPromos,
 	_textTruncateFix,
 	apiSessions,
 	cache,
 	dismissedNotices,
-	isChrome,
-	isMobileDevice,
 	kilnBans,
 	migrateImportedPreferences,
 	PREFERENCES_VERSION,
 	PreferencesVersionError,
 	preferences,
+	type preferencesSchema,
 } from "@/utils/storage";
-import { applyKilnTheme, THEME_PRESETS } from "@/utils/theme";
 import {
 	createModal,
 	getApiSession,
@@ -63,100 +71,6 @@ import { initThemeManager } from "./themeManager";
 const KILN_ID_REGEX =
 	/(?<![A-Za-z0-9_-])kiln:[A-Za-z0-9_-]{10}(?![A-Za-z0-9_-])/;
 const KILN_ID_REGEX_GLOBAL = new RegExp(KILN_ID_REGEX.source, "g");
-
-type Tags =
-	| "all"
-	| "utility"
-	| "social"
-	| "economy"
-	| "development"
-	| "expression"
-	| "addon"
-	| "experimental"
-	| "seasonal"
-	| "new"
-	| "deprecated"
-	| "misc";
-
-type NoteType = "warning" | "info" | "secondary";
-
-type CategoryData = {
-	id: Tags;
-	name: string;
-	description: string;
-	icon: string;
-};
-
-type SettingData = {
-	name: string;
-	desc: string;
-	id: FeatureId;
-	requiresSync?: boolean;
-	notes?: Array<{ type: NoteType; text: string }>;
-	config?: Array<{
-		type: "select" | "check" | "searchable-select" | "audio";
-		subsetting: string;
-		label?: string;
-		default?: string | boolean;
-		options?: Array<{ value: string; label: string }>;
-		hide?: boolean;
-	}>;
-	tags: Array<Tags>;
-	hide?: boolean;
-	desktopOnly?: boolean;
-	chromeOnly?: boolean;
-	requiresAddon?: boolean;
-};
-
-function createAudioSetting(
-	idSuffix: string,
-	label: string,
-	saved: number,
-	save: (assetId: number) => void,
-): HTMLElement {
-	const inputId = `audio-${idSuffix}`;
-	const wrapper = document.createElement("div");
-	wrapper.className = "my-2";
-	wrapper.style.maxWidth = "350px";
-	wrapper.innerHTML = `
-		<label class="form-label small mb-1" for="${inputId}">${label}</label>
-		<div class="input-group input-group-sm">
-			<input type="text" class="form-control" id="${inputId}" autocomplete="off" placeholder="Audio asset ID or link" />
-			<button type="button" class="btn btn-outline-primary" aria-label="Play sound"><i class="fas fa-play"></i></button>
-		</div>
-		<div class="small text-muted mt-1" role="status"></div>
-	`;
-	const input = wrapper.querySelector("input")!;
-	const button = wrapper.querySelector("button")!;
-	const status = wrapper.querySelector<HTMLElement>("[role=status]")!;
-	const hint = "Leave empty for no sound. Plays for up to 10 seconds.";
-	const play = async (assetId: number) => {
-		status.textContent = (await playMessageSound(assetId))
-			? hint
-			: "Couldn't play that audio.";
-	};
-
-	input.value = saved ? String(saved) : "";
-	status.textContent = hint;
-	input.addEventListener("change", () => {
-		const raw = input.value.trim();
-		const assetId = raw ? parsePolytoriaAudioId(raw) : 0;
-		if (assetId === null) {
-			status.textContent = "Enter a Polytoria audio asset ID or link.";
-			return;
-		}
-		input.value = assetId ? String(assetId) : "";
-		save(assetId);
-		if (assetId) void play(assetId);
-		else status.textContent = hint;
-	});
-	button.addEventListener("click", () => {
-		const assetId = parsePolytoriaAudioId(input.value);
-		if (assetId) void play(assetId);
-		else status.textContent = "Enter a Polytoria audio asset ID or link.";
-	});
-	return wrapper;
-}
 
 type MiscSettingData = Omit<SettingData, "id"> & { id: string };
 
@@ -203,6 +117,45 @@ const MISC_PREFERENCE_STORES: Record<string, MiscPreferenceStore> = {
 	glbExportAnimations: itemStore(_glbExportAnimations),
 };
 
+async function createMiscRows() {
+	const miscPreferences = (
+		data.preferences as unknown as MiscSettingData[]
+	).filter((s) => s.tags.includes(MISC_TAG) && MISC_PREFERENCE_STORES[s.id]);
+	return Promise.all(
+		miscPreferences.map(async (pref) => {
+			const store = MISC_PREFERENCE_STORES[pref.id];
+			const el = document.createElement("div");
+			el.innerHTML = `
+				<div class="d-flex align-items-center gap-3">
+					<div class="flex-grow-1">
+						<div class="fw-semibold">${escapeHtml(pref.name)}</div>
+						<div class="text-muted small">${escapeHtml(pref.desc)}</div>
+					</div>
+					<div class="form-check form-switch mb-0">
+						<input class="form-check-input" type="checkbox" role="switch" data-misc="${pref.id}" aria-label="${escapeHtml(pref.name)}">
+					</div>
+				</div>
+			`;
+			const input = el.querySelector("input")!;
+			input.checked = await store.get();
+			input.addEventListener("change", async () => {
+				await store.set(input.checked);
+				const aboutInput = document.getElementById(`kiln-misc-${pref.id}`);
+				if (aboutInput instanceof HTMLInputElement)
+					aboutInput.checked = input.checked;
+			});
+			document
+				.getElementById("kiln-misc-prefs")
+				?.addEventListener("change", (e) => {
+					const target = e.target as HTMLInputElement;
+					if (target.id === `kiln-misc-${pref.id}`)
+						input.checked = target.checked;
+				});
+			return { pref, el, input };
+		}),
+	);
+}
+
 async function renderMiscPreferences(container: HTMLElement) {
 	const miscPreferences = (
 		data.preferences as unknown as MiscSettingData[]
@@ -247,6 +200,31 @@ export function injectKilnTab() {
 	link.innerHTML =
 		'<i class="fas fa-fire me-1"></i> <span class="pilltitle">Kiln</span>';
 
+	link.addEventListener("click", (event) => {
+		if (
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey ||
+			window.location.pathname.includes("kiln") ||
+			!document.querySelector(".col-lg-10")
+		)
+			return;
+		event.preventDefault();
+
+		for (const item of nav.querySelectorAll(".nav-link.active")) {
+			item.classList.remove("active");
+		}
+		link.classList.add("active");
+
+		history.pushState(null, "", link.href);
+		window.addEventListener("popstate", () => {
+			if (!window.location.pathname.includes("kiln")) window.location.reload();
+		});
+		runFeature("kilnSettings", () => kilnSettings());
+	});
+
 	const hr = nav.querySelector("hr");
 	if (hr) nav.insertBefore(link, hr);
 	else nav.appendChild(link);
@@ -258,10 +236,9 @@ export async function kilnSettings() {
 	)[0] as HTMLElement;
 	const version = browser.runtime.getManifest().version;
 	const sessions = await apiSessions.getValue();
-	const adminSession = sessions.find(
+	const showAdmin = sessions.some(
 		(s) => s.state === "verified" && s.userId === 2782 && s.accessToken,
 	);
-	const showAdmin = !!adminSession;
 	const showDebug =
 		showAdmin ||
 		import.meta.env.MODE == "development" ||
@@ -274,7 +251,7 @@ export async function kilnSettings() {
 			<button type="button" class="btn btn-secondary flex-grow-1" id="kiln-tab-prefs">Preferences</button>
 			<button type="button" class="btn btn-secondary flex-grow-1" id="kiln-tab-changelog">Changelog</button>
 			<button type="button" class="btn btn-secondary flex-grow-1" id="kiln-tab-sync">Sync &amp; Extras</button>
-			${showAdmin ? '<button type="button" class="btn btn-secondary flex-grow-1" id="kiln-tab-admin">Admin</button>' : ""}
+			${showAdmin ? '<a class="btn btn-secondary flex-grow-1" href="https://kiln.indexx.dev/admin" target="_blank" rel="noopener">Admin</a>' : ""}
 			${showDebug ? '<button type="button" class="btn btn-secondary flex-grow-1" id="kiln-tab-debug">Debug</button>' : ""}
 		</div>
 		<div>
@@ -289,7 +266,6 @@ export async function kilnSettings() {
 			</div>
 			<div id="kiln-changelog" style="display:none;"></div>
 			<div id="kiln-sync" style="display:none;"></div>
-			${showAdmin ? '<div id="kiln-admin" style="display:none;"><div id="kiln-admin-inner"></div></div>' : ""}
 			${showDebug ? '<div id="kiln-debug" style="display:none;"><div id="kiln-debug-inner" class="row g-3"></div></div>' : ""}
 		</div>
 	`;
@@ -299,7 +275,6 @@ export async function kilnSettings() {
 		prefs: document.getElementById("kiln-prefs")!,
 		changelog: document.getElementById("kiln-changelog")!,
 		sync: document.getElementById("kiln-sync")!,
-		...(showAdmin ? { admin: document.getElementById("kiln-admin")! } : {}),
 		...(showDebug ? { debug: document.getElementById("kiln-debug")! } : {}),
 	};
 	const tabBtns: Record<string, HTMLElement> = {
@@ -307,7 +282,6 @@ export async function kilnSettings() {
 		prefs: document.getElementById("kiln-tab-prefs")!,
 		changelog: document.getElementById("kiln-tab-changelog")!,
 		sync: document.getElementById("kiln-tab-sync")!,
-		...(showAdmin ? { admin: document.getElementById("kiln-tab-admin")! } : {}),
 		...(showDebug ? { debug: document.getElementById("kiln-tab-debug")! } : {}),
 	};
 
@@ -327,9 +301,6 @@ export async function kilnSettings() {
 		btn.addEventListener("click", () => switchTab(name));
 	}
 
-	if (showAdmin) {
-		initAdminTab(adminSession!.userId);
-	}
 	if (showDebug) {
 		initDebugTab(document.getElementById("kiln-debug-inner") as HTMLElement);
 	}
@@ -611,673 +582,358 @@ export async function kilnSettings() {
 		inner.innerHTML = `
 			<div class="mb-2 d-flex align-items-center gap-2">
 				<input id="kiln-search" type="text" class="form-control form-control-sm" placeholder="Search preferences..." />
+				<div class="position-relative flex-shrink-0" id="kiln-filter">
+					<button id="kiln-filter-btn" type="button" class="btn btn-secondary btn-sm text-nowrap" aria-haspopup="true" aria-expanded="false"></button>
+					<div id="kiln-filters" class="dropdown-menu" style="top:100%;right:0;left:auto;"></div>
+				</div>
 				<button id="kiln-export-btn" class="btn btn-secondary btn-sm w-25">Export</button>
 				<button id="kiln-import-btn" class="btn btn-secondary btn-sm w-25">Import</button>
 			</div>
 			<div id="kiln-config-notes"></div>
+			<div id="kiln-blocked-banner" class="alert border-primary d-none d-flex align-items-center gap-3 mb-2">
+				<i class="fas fa-user-shield text-primary" style="font-size:1.4rem;flex-shrink:0;"></i>
+				<div class="flex-grow-1">
+					<div class="fw-semibold">Use your Polytoria blocked list in Kiln</div>
+					<div class="small text-muted">People you've blocked won't be able to message or interact with you through Kiln, and they'll be hidden from Kiln's searches. Kiln stores a copy of the list. Requires a linked Kiln account.</div>
+				</div>
+				<button type="button" class="btn btn-primary btn-sm flex-shrink-0" id="kiln-blocked-enable">Enable</button>
+				<button type="button" class="btn-close flex-shrink-0" id="kiln-blocked-dismiss" aria-label="Dismiss"></button>
+			</div>
 			<div id="kiln-settings-list"></div>
 		`;
 
 		const values = await preferences.getPreferences();
 		const config = await getConfig();
 		const settingsList = document.getElementById("kiln-settings-list")!;
-		const mobile = isMobileDevice();
-		const chrome = isChrome();
-
-		const addonReleased = getFlag(config.flags, "general.addon.released");
-		const remotelyHidden = (id: string) =>
-			config.flags[`features.${id}.hide`] === true;
-		const MODIFIER_TAGS = new Set(["experimental"]);
-		const categories = data.categories as CategoryData[];
-		const usedTags = new Set(
-			(data.preferences as SettingData[]).flatMap((s) =>
-				s.tags.includes(MISC_TAG) ||
-				s.hide ||
-				remotelyHidden(s.id) ||
-				(mobile && s.desktopOnly) ||
-				(s.requiresAddon && !addonReleased)
-					? []
-					: s.tags.filter((t) => !MODIFIER_TAGS.has(t)),
-			),
-		);
-		const groupOrder = categories
-			.filter((c) => usedTags.has(c.id))
-			.map((c) => c.id);
-		const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c]));
-
-		const groupBodies: Record<string, HTMLElement> = {};
-		const newGroupBodies: Record<string, HTMLElement> = {};
-		const hiddenStore = document.createElement("div");
-		hiddenStore.style.display = "none";
-		settingsList.appendChild(hiddenStore);
-		for (const tag of groupOrder) {
-			const body = document.createElement("div");
-			body.className = "card-body";
-			hiddenStore.appendChild(body);
-			groupBodies[tag] = body;
-
-			const newBody = document.createElement("div");
-			newBody.className = "card-body";
-			hiddenStore.appendChild(newBody);
-			newGroupBodies[tag] = newBody;
-		}
-
-		function getState(id: FeatureId) {
-			return values.enabled.includes(id);
-		}
-
-		function updateRowState(row: HTMLElement, state: boolean) {
-			row.querySelector<HTMLInputElement>(".toggle-btn")!.checked = state;
-		}
-
-		function setConfigDisabled(row: HTMLElement, disabled: boolean) {
-			for (const el of Array.from(
-				row.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-					"input:not(.toggle-btn), select, .input-group button",
-				),
-			)) {
-				el.disabled = disabled;
-			}
-		}
-
-		const sortKey = (name: string) =>
-			name.replace(/^[^A-Za-z]+/, "").toLowerCase();
-		const sortedPreferences = [...(data.preferences as SettingData[])].sort(
-			(a, b) => {
-				const aIsNew = a.tags.includes("new");
-				const bIsNew = b.tags.includes("new");
-				if (aIsNew !== bIsNew) return aIsNew ? -1 : 1;
-				return sortKey(a.name).localeCompare(sortKey(b.name));
-			},
-		);
-
-		for (const setting of sortedPreferences) {
-			if (
-				setting.tags.includes(MISC_TAG) ||
-				setting.hide ||
-				remotelyHidden(setting.id) ||
-				(mobile && setting.desktopOnly)
-			)
-				continue;
-			if (setting.requiresAddon && !addonReleased) continue;
-
-			const primaryTags = setting.tags.filter((t) => !MODIFIER_TAGS.has(t));
-			if (primaryTags.length === 0) continue;
-			const isNew = setting.tags.includes("new");
-
-			const state = getState(setting.id);
-			const remotelyDisabled =
-				config.flags[`features.${setting.id}.enabled`] === false;
-			const chromeOnlyUnavailable = setting.chromeOnly && !chrome;
-
-			const tagBadges = [...setting.tags]
-				.sort((a, b) => {
-					const p = (t: string) =>
-						t === "experimental" || t === "new" || t === "deprecated" ? -1 : 1;
-					return p(a) - p(b);
-				})
-				.map((tag) => {
-					const cls =
-						tag === "experimental"
-							? "bg-warning text-dark"
-							: tag === "new"
-								? "bg-success"
-								: tag === "deprecated"
-									? "bg-danger"
-									: "bg-secondary";
-					return `<span class="badge ${cls} me-1">${tag.charAt(0).toUpperCase() + tag.slice(1)}</span>`;
-				})
-				.join("");
-
-			const allNotes = [
-				...(chromeOnlyUnavailable
-					? [
-							{
-								type: "warning" as NoteType,
-								text: "Unavailable on Firefox.",
-							},
-						]
-					: []),
-				...(setting.requiresSync
-					? [
-							{
-								type: "info" as NoteType,
-								text: "Requires a linked Kiln account.",
-							},
-						]
-					: []),
-				...(setting.requiresAddon
-					? [
-							{
-								type: "info" as NoteType,
-								text: "Requires the Kiln creator addon.",
-							},
-						]
-					: []),
-				...(setting.notes ?? []),
-			];
-			const noteHtml = allNotes
-				.map((note) => {
-					const cls =
-						note.type === "warning"
-							? "text-warning"
-							: note.type === "info"
-								? "text-info"
-								: "text-secondary";
-					const icon =
-						note.type === "warning"
-							? '<i class="fas fa-exclamation-triangle me-1"></i>'
-							: note.type === "info"
-								? '<i class="fas fa-info-circle me-1"></i>'
-								: "* ";
-					return `<span class="${cls} small d-block">${icon}${note.text}</span>`;
-				})
-				.join("");
-
-			const cardInnerHtml = `
-				<div class="d-flex justify-content-between align-items-start">
-					<div class="flex-grow-1 me-3">
-						<div class="fw-semibold mb-1">${setting.name}</div>
-						<div class="mb-1">${tagBadges}</div>
-						<div class="text-muted small mb-1">${setting.desc}</div>
-						${noteHtml}
-						${remotelyDisabled ? '<span class="text-danger small d-block">* This feature is currently unavailable.</span>' : ""}
-					</div>
-					<div class="form-check form-switch" style="transform:scale(1.5);transform-origin:right center;">
-						<input class="form-check-input toggle-btn" type="checkbox" role="switch" ${state ? "checked" : ""} ${remotelyDisabled || chromeOnlyUnavailable ? "disabled" : ""} />
-					</div>
-				</div>
-				<div class="kiln-config mt-1"></div>
-			`;
-
-			const settingCards: HTMLElement[] = [];
-
-			for (const primaryTag of primaryTags) {
-				const body =
-					primaryTag === "new"
-						? groupBodies[primaryTag]
-						: isNew
-							? newGroupBodies[primaryTag]
-							: groupBodies[primaryTag];
-				if (!body) continue;
-
-				const isFirst = body.children.length === 0;
-				const card = document.createElement("div");
-				card.id =
-					settingCards.length === 0
-						? setting.id
-						: `${setting.id}-${primaryTag}`;
-				card.dataset.settingId = setting.id;
-				card.dataset.new = isNew ? "true" : undefined!;
-				card.className = `${isFirst ? "pb-2" : "py-2"} border-bottom border-secondary`;
-				card.innerHTML = cardInnerHtml;
-
-				body.appendChild(card);
-				settingCards.push(card);
-
-				const configContainer = card.querySelector(
-					".kiln-config",
-				) as HTMLElement;
-				setConfigDisabled(card, !state);
-
-				if (setting.config) {
-					const configValues = () =>
-						(values.config[setting.id as keyof typeof values.config] as Record<
-							string,
-							any
-						>) ?? {};
-
-					const writeConfig = (subsetting: string, value: boolean | number) => {
-						if (!values.config[setting.id as keyof typeof values.config])
-							(values.config as Record<string, any>)[setting.id] = {};
-						(
-							values.config[setting.id as keyof typeof values.config] as Record<
-								string,
-								any
-							>
-						)[subsetting] = value;
-						preferences.setValue(values);
-					};
-
-					const renderCheck = (
-						container: HTMLElement,
-						sub: NonNullable<SettingData["config"]>[number],
-						idSuffix: string,
-					) => {
-						const span = document.createElement("span");
-						span.className = "form-check form-switch";
-						const checkId = `check-${setting.id}-${sub.subsetting}-${idSuffix}`;
-						span.innerHTML = `
-								<input class="form-check-input" type="checkbox" role="switch" id="${checkId}" />
-								<label class="form-check-label" for="${checkId}">${sub.label}</label>
-							`;
-						const checkbox =
-							span.querySelector<HTMLInputElement>(".form-check-input")!;
-						checkbox.checked =
-							configValues()[sub.subsetting] ??
-							(sub.default as boolean) ??
-							false;
-						checkbox.addEventListener("change", () =>
-							writeConfig(sub.subsetting, checkbox.checked),
-						);
-						container.appendChild(span);
-					};
-
-					const isThemeConfig = setting.id === "customProfileThemes";
-					const themeTopLevelSubs = [
-						"viewOthers",
-						"hideInaccessible",
-						"simpleMode",
-					];
-					const themeEffectSubs = isThemeConfig
-						? setting.config.filter(
-								(s) => !s.hide && !themeTopLevelSubs.includes(s.subsetting),
-							)
-						: [];
-
-					for (const sub of setting.config) {
-						if (sub.hide) continue;
-						if (isThemeConfig && !themeTopLevelSubs.includes(sub.subsetting))
-							continue;
-
-						if (sub.type === "select") {
-							const select = document.createElement("select");
-							select.className = "form-select form-select-sm mb-2";
-							select.style.maxWidth = "350px";
-							for (const opt of sub.options ?? []) {
-								const option = document.createElement("option");
-								option.value = opt.value;
-								option.textContent = opt.label;
-								select.appendChild(option);
-							}
-							const saved = (
-								values.config[
-									setting.id as keyof typeof values.config
-								] as Record<string, any>
-							)?.[sub.subsetting];
-							select.value = saved ?? (sub.default as string) ?? "";
-							select.addEventListener("change", () => {
-								if (!values.config[setting.id as keyof typeof values.config])
-									(values.config as Record<string, any>)[setting.id] = {};
-								(
-									values.config[
-										setting.id as keyof typeof values.config
-									] as Record<string, any>
-								)[sub.subsetting] = select.options[select.selectedIndex].value;
-								preferences.setValue(values);
-							});
-							configContainer.appendChild(select);
-						} else if (sub.type === "searchable-select") {
-							const wrapper = document.createElement("div");
-							wrapper.className = "mb-2";
-							wrapper.style.maxWidth = "350px";
-
-							const input = document.createElement("input");
-							input.type = "text";
-							input.className = "form-control form-control-sm";
-							const listId = `datalist-${setting.id}-${sub.subsetting}-${primaryTag}`;
-							input.setAttribute("list", listId);
-							input.autocomplete = "off";
-							input.placeholder = "Search currencies…";
-
-							const datalist = document.createElement("datalist");
-							datalist.id = listId;
-							for (const opt of sub.options ?? []) {
-								const option = document.createElement("option");
-								option.value = opt.label;
-								datalist.appendChild(option);
-							}
-
-							const savedCode =
-								(
-									values.config[
-										setting.id as keyof typeof values.config
-									] as Record<string, any>
-								)?.[sub.subsetting] ??
-								(sub.default as string) ??
-								"";
-							const savedOption = sub.options?.find(
-								(o) => o.value === savedCode,
-							);
-							input.value = savedOption?.label ?? savedCode;
-
-							input.addEventListener("change", () => {
-								const match = input.value.match(/\(([^)]+)\)$/);
-								if (match) {
-									const code = match[1];
-									if (sub.options?.some((o) => o.value === code)) {
-										if (
-											!values.config[setting.id as keyof typeof values.config]
-										)
-											(values.config as Record<string, any>)[setting.id] = {};
-										(
-											values.config[
-												setting.id as keyof typeof values.config
-											] as Record<string, any>
-										)[sub.subsetting] = code;
-										preferences.setValue(values);
-										return;
-									}
-								}
-								const cur = (
-									values.config[
-										setting.id as keyof typeof values.config
-									] as Record<string, any>
-								)?.[sub.subsetting];
-								const curOpt = sub.options?.find((o) => o.value === cur);
-								input.value = curOpt?.label ?? cur ?? "";
-							});
-
-							wrapper.appendChild(input);
-							wrapper.appendChild(datalist);
-							configContainer.appendChild(wrapper);
-						} else if (sub.type === "audio") {
-							configContainer.appendChild(
-								createAudioSetting(
-									`${setting.id}-${sub.subsetting}-${primaryTag}`,
-									sub.label ?? "Sound",
-									Number(configValues()[sub.subsetting]) || 0,
-									(assetId) => writeConfig(sub.subsetting, assetId),
-								),
-							);
-						} else if (sub.type === "check") {
-							renderCheck(configContainer, sub, primaryTag);
-						}
-					}
-
-					if (themeEffectSubs.length > 0) {
-						const button = document.createElement("button");
-						button.type = "button";
-						button.className = "btn btn-sm btn-outline-primary";
-						button.innerHTML =
-							'<i class="fas fa-sliders me-1"></i>Customize Allowed Effects';
-						button.addEventListener("click", () =>
-							openProfileThemeEffectsModal(
-								themeEffectSubs,
-								(subsetting) => configValues()[subsetting],
-								writeConfig,
-							),
-						);
-						configContainer.appendChild(button);
-					}
-				}
-			}
-
-			if (settingCards.length === 0) continue;
-
-			if (setting.id === "themeCreator") {
-				const card = settingCards[0];
-				const configContainer = card.querySelector(
-					".kiln-config",
-				) as HTMLElement;
-				const themeManager = initThemeManager(configContainer, values, state);
-
-				if (!remotelyDisabled && !chromeOnlyUnavailable) {
-					card
-						.querySelector<HTMLInputElement>(".toggle-btn")!
-						.addEventListener("change", async () => {
-							const newState = !getState(setting.id);
-							if (!newState) {
-								values.enabled = values.enabled.filter((x) => x !== setting.id);
-								if (!values.disabled.includes(setting.id))
-									values.disabled.push(setting.id);
-								applyKilnTheme(null);
-							} else {
-								values.enabled.push(setting.id);
-								values.disabled = values.disabled.filter(
-									(x) => x !== setting.id,
-								);
-								const saved = await _savedThemes.getValue();
-								const activeId =
-									(values.config.themeCreator as any).activeThemeId ||
-									"default";
-								if (activeId !== "default") {
-									const colors =
-										activeId in THEME_PRESETS
-											? THEME_PRESETS[activeId]
-											: (saved.find((t) => t.id === activeId) ?? null);
-									applyKilnTheme(colors);
-								}
-							}
-							updateRowState(card, newState);
-							themeManager.setEnabled(newState);
-							await preferences.setValue(values);
-						});
-				}
-				continue;
-			}
-
-			if (!remotelyDisabled) {
-				for (const card of settingCards) {
-					const toggle = card.querySelector<HTMLInputElement>(".toggle-btn")!;
-					toggle.addEventListener("change", async () => {
-						const newState = !getState(setting.id);
-						if (!newState) {
-							values.enabled = values.enabled.filter((x) => x !== setting.id);
-							if (!values.disabled.includes(setting.id))
-								values.disabled.push(setting.id);
-						} else {
-							values.enabled.push(setting.id);
-							values.disabled = values.disabled.filter((x) => x !== setting.id);
-						}
-						for (const c of settingCards) {
-							updateRowState(c, newState);
-							setConfigDisabled(c, !newState);
-						}
-						await preferences.setValue(values);
-					});
-				}
-			}
-		}
-
-		const categoryListEl = document.createElement("div");
-		settingsList.appendChild(categoryListEl);
-		const detailViewEl = document.createElement("div");
-		detailViewEl.style.display = "none";
-		settingsList.appendChild(detailViewEl);
-
 		const searchInput = document.getElementById(
 			"kiln-search",
 		) as HTMLInputElement;
+		const filterWrapper = document.getElementById("kiln-filter")!;
+		const filterButton = document.getElementById("kiln-filter-btn")!;
+		const filterMenu = document.getElementById("kiln-filters")!;
 
-		let currentTag: Tags | null = null;
+		function buildRows() {
+			return (data.preferences as SettingData[])
+				.filter((s) => isSettingAvailable(s, config.flags))
+				.sort(compareSettings)
+				.map((setting) => {
+					const el = createSettingRow(setting, {
+						values,
+						flags: config.flags,
+						themeSettings: initThemeManager,
+					});
+					el.id = setting.id;
+					return { setting, el };
+				});
+		}
 
-		function updateBorders(container: HTMLElement) {
-			const visible = Array.from(container.children).filter(
-				(r) => (r as HTMLElement).style.display !== "none",
-			) as HTMLElement[];
-			for (let i = 0; i < visible.length; i++) {
-				const last = i === visible.length - 1;
-				visible[i].classList.toggle("border-bottom", !last);
-				visible[i].classList.toggle("border-secondary", !last);
-				visible[i].style.paddingBottom = last ? "0" : "";
+		let rows = buildRows();
+
+		const banner = document.getElementById("kiln-blocked-banner")!;
+		const offersBlockedList = rows.some(
+			(r) => r.setting.id === BLOCKED_LIST_FEATURE,
+		);
+		let bannerDismissed = (await dismissedNotices.getValue()).includes(
+			BLOCKED_LIST_FEATURE,
+		);
+		const updateBanner = (enabled: string[]) => {
+			banner.classList.toggle(
+				"d-none",
+				!offersBlockedList ||
+					bannerDismissed ||
+					enabled.includes(BLOCKED_LIST_FEATURE),
+			);
+		};
+		updateBanner(values.enabled);
+		const unwatchBanner = preferences.watch((next) => {
+			if (!banner.isConnected) unwatchBanner();
+			else updateBanner(next?.enabled ?? []);
+		});
+		document
+			.getElementById("kiln-blocked-enable")!
+			.addEventListener("click", async () => {
+				values.enabled.push(BLOCKED_LIST_FEATURE);
+				values.disabled = values.disabled.filter(
+					(id) => id !== BLOCKED_LIST_FEATURE,
+				);
+				updateBanner(values.enabled);
+				await preferences.setValue(values);
+				rows = buildRows();
+				render();
+			});
+		document
+			.getElementById("kiln-blocked-dismiss")!
+			.addEventListener("click", async () => {
+				bannerDismissed = true;
+				updateBanner(values.enabled);
+				await dismissedNotices.setValue([
+					...(await dismissedNotices.getValue()),
+					BLOCKED_LIST_FEATURE,
+				]);
+			});
+		const pages = (data.pages as CategoryData[]).filter((page) =>
+			rows.some((r) => r.setting.page === page.id),
+		);
+		const rowsFor = (page: CategoryData) =>
+			rows.filter((r) => r.setting.page === page.id);
+		const miscRows = await createMiscRows();
+
+		type Filter = "all" | "on" | "off" | "new" | "changed";
+		const filters: Array<[Filter, string]> = [
+			["all", "Everything"],
+			["on", "Turned on"],
+			["off", "Turned off"],
+			["new", "New"],
+			["changed", "Changed by me"],
+		];
+		let filter: Filter = "all";
+		let currentPage: CategoryData | null = null;
+		let undo: { message: string; snapshot: typeof values } | null = null;
+
+		for (const [id, label] of filters) {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.dataset.filter = id;
+			button.textContent = label;
+			button.addEventListener("click", () => {
+				filter = id;
+				undo = null;
+				setFilterMenuOpen(false);
+				render();
+			});
+			filterMenu.appendChild(button);
+		}
+
+		function setFilterMenuOpen(open: boolean) {
+			filterMenu.classList.toggle("show", open);
+			filterButton.setAttribute("aria-expanded", String(open));
+		}
+
+		filterButton.addEventListener("click", () => {
+			setFilterMenuOpen(!filterMenu.classList.contains("show"));
+		});
+		filterWrapper.addEventListener("keydown", (e) => {
+			if (e.key !== "Escape") return;
+			setFilterMenuOpen(false);
+			filterButton.focus();
+		});
+		const closeOnOutsideClick = (e: MouseEvent) => {
+			if (!filterWrapper.isConnected)
+				document.removeEventListener("click", closeOnOutsideClick);
+			else if (!filterWrapper.contains(e.target as Node))
+				setFilterMenuOpen(false);
+		};
+		document.addEventListener("click", closeOnOutsideClick);
+
+		function matchesFilter(
+			enabled: boolean,
+			isNew: boolean,
+			isChanged: boolean,
+		) {
+			if (filter === "on") return enabled;
+			if (filter === "off") return !enabled;
+			if (filter === "new") return isNew;
+			if (filter === "changed") return isChanged;
+			return true;
+		}
+
+		function matchesQuery(name: string, desc: string, q: string) {
+			return name.toLowerCase().includes(q) || desc.toLowerCase().includes(q);
+		}
+
+		function createSection(title: string | null, elements: HTMLElement[]) {
+			const section = document.createElement("div");
+			section.className = "mb-3";
+			if (title) {
+				const heading = document.createElement("h6");
+				heading.className = "text-muted small text-uppercase fw-semibold mb-1";
+				heading.textContent = title;
+				section.appendChild(heading);
+			}
+			const card = document.createElement("div");
+			card.className = "card";
+			const body = document.createElement("div");
+			body.className = "card-body py-2";
+			body.append(...elements);
+			updateRowBorders(body);
+			card.appendChild(body);
+			section.appendChild(card);
+			return section;
+		}
+
+		function renderResults(q: string) {
+			const matches = rows.filter(
+				({ setting }) =>
+					(!currentPage || setting.page === currentPage.id) &&
+					matchesQuery(setting.name, setting.desc, q) &&
+					matchesFilter(
+						values.enabled.includes(setting.id),
+						setting.tags.includes("new"),
+						isSettingChanged(setting, values),
+					),
+			);
+			const misc = currentPage
+				? []
+				: miscRows.filter(
+						({ pref, input }) =>
+							matchesQuery(pref.name, pref.desc, q) &&
+							matchesFilter(
+								input.checked,
+								pref.tags.includes("new"),
+								input.checked !== !!pref.defaultEnabled,
+							),
+					);
+
+			for (const page of pages) {
+				const pageMatches = matches.filter((r) => r.setting.page === page.id);
+				if (pageMatches.length === 0) continue;
+				settingsList.appendChild(
+					createSection(
+						page.name,
+						pageMatches.map((r) => r.el),
+					),
+				);
+			}
+			if (misc.length > 0) {
+				settingsList.appendChild(
+					createSection(
+						"Small preferences",
+						misc.map((r) => r.el),
+					),
+				);
+			}
+			if (matches.length === 0 && misc.length === 0) {
+				settingsList.insertAdjacentHTML(
+					"beforeend",
+					`<div class="card">
+						<div class="card-body text-center p-3">
+							<img src="${errorIcon}" width="80" height="80" class="mb-2">
+							<p class="text-muted small mb-0">No preferences found.</p>
+						</div>
+					</div>`,
+				);
 			}
 		}
 
-		function showSearchResults(q: string) {
-			let flat = document.getElementById("kiln-search-results");
-			if (!flat) {
-				flat = document.createElement("div");
-				flat.id = "kiln-search-results";
-				const seenSettingIds = new Set<string>();
-				for (const tag of groupOrder) {
-					for (const row of Array.from(
-						newGroupBodies[tag].children,
-					) as HTMLElement[]) {
-						const sid = row.dataset.settingId || row.id;
-						if (seenSettingIds.has(sid)) continue;
-						seenSettingIds.add(sid);
-						row.dataset.tag = tag;
-						flat.appendChild(row);
-					}
-					for (const row of Array.from(
-						groupBodies[tag].children,
-					) as HTMLElement[]) {
-						const sid = row.dataset.settingId || row.id;
-						if (seenSettingIds.has(sid)) continue;
-						seenSettingIds.add(sid);
-						row.dataset.tag = tag;
-						flat.appendChild(row);
-					}
-				}
-				const noResults = document.createElement("div");
-				noResults.id = "kiln-search-no-results";
-				noResults.className = "text-center p-3";
-				noResults.style.display = "none";
-				noResults.innerHTML = `
-					<img src="${errorIcon}" width="80" height="80" class="mb-2">
-					<p class="text-muted small mb-0">No preferences found.</p>
-				`;
-				const cardBody = document.createElement("div");
-				cardBody.className = "card-body";
-				cardBody.appendChild(flat);
-				cardBody.appendChild(noResults);
-				const card = document.createElement("div");
-				card.className = "card";
-				card.style.opacity = "0";
-				card.style.transform = "translateY(-6px)";
-				card.style.transition = "opacity 250ms ease, transform 250ms ease";
-				card.appendChild(cardBody);
-				categoryListEl.innerHTML = "";
-				categoryListEl.appendChild(card);
-				requestAnimationFrame(() =>
-					requestAnimationFrame(() => {
-						card.style.opacity = "1";
-						card.style.transform = "translateY(0)";
-					}),
-				);
-			}
-			for (const row of Array.from(flat.children) as HTMLElement[]) {
-				const sid = row.dataset.settingId || row.id;
-				const setting = (data.preferences as SettingData[]).find(
-					(s) => s.id === sid,
-				);
-				row.style.display =
-					setting &&
-					(setting.name.toLowerCase().includes(q) ||
-						(q.length > 4 && setting.desc.toLowerCase().includes(q)))
-						? ""
-						: "none";
-			}
-			updateBorders(flat);
-			const noResultsEl = document.getElementById("kiln-search-no-results");
-			if (noResultsEl) {
-				const anyVisible = Array.from(flat.children).some(
-					(r) => (r as HTMLElement).style.display !== "none",
-				);
-				noResultsEl.style.display = anyVisible ? "none" : "";
-			}
-		}
-
-		function hideSearchResults() {
-			const flat = document.getElementById("kiln-search-results");
-			if (!flat) return;
-			for (const row of Array.from(flat.children) as HTMLElement[]) {
-				const tag = row.dataset.tag as Tags;
-				row.style.display = "";
-				if (tag) {
-					const target =
-						row.dataset.new === "true" ? newGroupBodies[tag] : groupBodies[tag];
-					if (target) target.appendChild(row);
-				}
-			}
-		}
-
-		function renderCategoryTiles() {
-			categoryListEl.innerHTML = "";
-			const uniqueFeatureIds = new Set<string>();
-			for (const tag of groupOrder) {
-				const cat = categoryMap[tag];
-				const rows = [
-					...Array.from(newGroupBodies[tag].children),
-					...Array.from(groupBodies[tag].children),
-				] as HTMLElement[];
-				for (const row of rows) {
-					uniqueFeatureIds.add(row.dataset.settingId || row.id);
-				}
+		function renderPageTiles() {
+			for (const page of pages) {
+				const pageRows = rowsFor(page);
+				const newCount = pageRows.filter((r) =>
+					r.setting.tags.includes("new"),
+				).length;
+				const onCount = pageRows.filter((r) =>
+					values.enabled.includes(r.setting.id),
+				).length;
 				const tile = document.createElement("div");
 				tile.className = "card mb-2";
 				tile.style.cursor = "pointer";
-				tile.dataset.tag = tag;
+				tile.dataset.page = page.id;
 				tile.innerHTML = `
 					<div class="card-body d-flex justify-content-between align-items-center">
 						<div class="d-flex align-items-center gap-3">
-							<i class="${cat.icon} fa-fw text-muted" style="font-size:1.2rem;"></i>
+							<i class="${page.icon} fa-fw text-muted" style="font-size:1.2rem;"></i>
 							<div>
-								<div class="fw-semibold">${cat.name}</div>
-								<div class="text-muted small">${cat.description}</div>
+								<div class="fw-semibold">${page.name}${newCount ? `<span class="badge bg-success ms-2">${newCount} new</span>` : ""}</div>
+								<div class="text-muted small">${page.description}</div>
 							</div>
 						</div>
 						<div class="d-flex align-items-center gap-2 flex-shrink-0">
-							<span class="text-muted small fw-light">${rows.length} feature${rows.length !== 1 ? "s" : ""}</span>
+							<span class="text-muted small fw-light">${onCount} of ${pageRows.length} on</span>
 							<i class="fas fa-chevron-right text-muted"></i>
 						</div>
 					</div>
 				`;
-				tile.addEventListener("click", () => renderCategoryDetail(tag as Tags));
-				categoryListEl.appendChild(tile);
+				tile.addEventListener("click", () => {
+					currentPage = page;
+					render();
+				});
+				settingsList.appendChild(tile);
 			}
 			const total = document.createElement("div");
 			total.className = "text-muted small fw-light text-center mt-3";
-			total.textContent = `${uniqueFeatureIds.size} features, suggest one and it'll likely get added!`;
-			categoryListEl.appendChild(total);
+			total.textContent = `${rows.length} features, suggest one and it'll likely get added!`;
+			settingsList.appendChild(total);
 		}
 
-		function renderCategoryList() {
-			for (const tag of groupOrder) {
-				for (const body of [newGroupBodies[tag], groupBodies[tag]]) {
-					if (body.parentElement !== hiddenStore) {
-						for (const row of Array.from(body.children) as HTMLElement[]) {
-							row.style.display = "";
-						}
-						hiddenStore.appendChild(body);
-					}
-				}
-			}
-			currentTag = null;
-			detailViewEl.innerHTML = "";
-			categoryListEl.style.display = "";
-			detailViewEl.style.display = "none";
-
-			const q = searchInput.value.toLowerCase();
-			if (q) {
-				showSearchResults(q);
-			} else {
-				hideSearchResults();
-				renderCategoryTiles();
-			}
+		async function saveAndRebuild() {
+			await preferences.setValue(values);
+			await applyThemeCreatorState(values);
+			rows = buildRows();
+			render();
 		}
 
-		function renderCategoryDetail(tag: Tags) {
-			currentTag = tag;
-			categoryListEl.style.display = "none";
-			detailViewEl.style.display = "";
-			detailViewEl.innerHTML = "";
+		async function applyToPage(
+			page: CategoryData,
+			message: string,
+			apply: (setting: SettingData, values: preferencesSchema) => void,
+		) {
+			const snapshot = structuredClone(values);
+			for (const { setting, el } of rowsFor(page)) {
+				if (el.querySelector<HTMLInputElement>(".toggle-btn")!.disabled)
+					continue;
+				apply(setting, values);
+			}
+			undo = { message, snapshot };
+			await saveAndRebuild();
+		}
 
+		function renderPageHeader(page: CategoryData) {
 			const header = document.createElement("div");
-			header.className = "d-flex align-items-center gap-2 mb-2";
-			const cat = categoryMap[tag];
+			header.className = "d-flex align-items-center flex-wrap gap-2 mb-2";
 			header.innerHTML = `
-				<button class="btn btn-outline-secondary btn-sm kiln-back-btn">
+				<button type="button" class="btn btn-outline-secondary btn-sm" data-action="back">
 					<i class="fas fa-arrow-left me-1"></i> Back
 				</button>
-				<i class="${cat.icon} fa-fw text-muted"></i>
-				<span class="fw-semibold">${cat.name}</span>
+				<i class="${page.icon} fa-fw text-muted"></i>
+				<span class="fw-semibold me-auto">${page.name}</span>
+				<button type="button" class="btn btn-outline-secondary btn-sm" data-action="off">Turn all off</button>
+				<button type="button" class="btn btn-outline-secondary btn-sm" data-action="restore">Restore defaults</button>
 			`;
-			header
-				.querySelector<HTMLButtonElement>(".kiln-back-btn")!
-				.addEventListener("click", () => {
-					searchInput.value = "";
-					renderCategoryList();
-				});
-			detailViewEl.appendChild(header);
+			const action = (name: string) =>
+				header.querySelector<HTMLButtonElement>(`[data-action="${name}"]`)!;
+			action("back").addEventListener("click", () => {
+				currentPage = null;
+				undo = null;
+				render();
+			});
+			action("off").addEventListener("click", () =>
+				applyToPage(
+					page,
+					`Turned off everything in ${page.name}.`,
+					turnOffSetting,
+				),
+			);
+			action("restore").addEventListener("click", () =>
+				applyToPage(
+					page,
+					`Restored the defaults for ${page.name}.`,
+					restoreSetting,
+				),
+			);
+			settingsList.appendChild(header);
 
-			if (tag === "addon") {
+			if (!undo) return;
+			const bar = document.createElement("div");
+			bar.className =
+				"alert border-info small d-flex justify-content-between align-items-center mb-2";
+			bar.setAttribute("role", "status");
+			bar.innerHTML = `<span>${undo.message}</span><button type="button" class="btn btn-sm btn-primary">Undo</button>`;
+			bar.querySelector("button")!.addEventListener("click", async () => {
+				Object.assign(values, undo!.snapshot);
+				undo = null;
+				await saveAndRebuild();
+			});
+			settingsList.appendChild(bar);
+		}
+
+		function renderPage(page: CategoryData) {
+			const pageRows = rowsFor(page);
+			if (pageRows.some((r) => r.setting.requiresAddon)) {
 				const addonNotice = document.createElement("div");
 				addonNotice.className = "alert border-info small mb-2";
 				addonNotice.innerHTML = `
 					<i class="fas fa-puzzle-piece text-info me-1"></i>
-					These features need the Kiln creator addon. Go to the <a href="#" class="kiln-addon-sync-link">Sync tab</a> to download and install it.
+					Some of these features need the Kiln creator addon. Go to the <a href="#" class="kiln-addon-sync-link">Sync tab</a> to download and install it.
 				`;
 				addonNotice
 					.querySelector<HTMLAnchorElement>(".kiln-addon-sync-link")!
@@ -1285,41 +941,45 @@ export async function kilnSettings() {
 						e.preventDefault();
 						document.getElementById("kiln-tab-sync")?.click();
 					});
-				detailViewEl.appendChild(addonNotice);
+				settingsList.appendChild(addonNotice);
 			}
 
-			if (newGroupBodies[tag].children.length > 0) {
-				const newCard = document.createElement("div");
-				newCard.className = "card mb-2";
-				const newCardHeader = document.createElement("div");
-				newCardHeader.className =
-					"card-header small fw-semibold text-success d-flex justify-content-between align-items-center";
-				newCardHeader.style.cursor = "pointer";
-				newCardHeader.innerHTML = `<span>New</span><i class="fas fa-chevron-down" style="font-size:0.75rem;transition:transform 200ms;"></i>`;
-				const newBody = newGroupBodies[tag];
-				newCardHeader.querySelector("i")!.style.transform = "rotate(180deg)";
-				newCardHeader.addEventListener("click", () => {
-					const collapsed = newBody.style.display === "none";
-					newBody.style.display = collapsed ? "" : "none";
-					newCardHeader.querySelector("i")!.style.transform = collapsed
-						? "rotate(180deg)"
-						: "";
-					newCardHeader.style.borderRadius = collapsed ? "" : "inherit";
-					newCardHeader.style.borderBottom = collapsed ? "" : "none";
-					if (collapsed) updateBorders(newBody);
-				});
-				newCard.appendChild(newCardHeader);
-				newCard.appendChild(newBody);
-				detailViewEl.appendChild(newCard);
-				updateBorders(newBody);
+			for (const section of page.sections ?? [undefined]) {
+				const sectionRows = pageRows.filter(
+					(r) => r.setting.section === section,
+				);
+				if (sectionRows.length === 0) continue;
+				settingsList.appendChild(
+					createSection(
+						section ?? null,
+						sectionRows.map((r) => r.el),
+					),
+				);
 			}
+		}
 
-			if (groupBodies[tag].children.length > 0) {
-				const card = document.createElement("div");
-				card.className = "card";
-				card.appendChild(groupBodies[tag]);
-				detailViewEl.appendChild(card);
-				updateBorders(groupBodies[tag]);
+		function render() {
+			const q = searchInput.value.trim().toLowerCase();
+			for (const button of Array.from(filterMenu.children) as HTMLElement[]) {
+				const active = button.dataset.filter === filter;
+				button.className = `dropdown-item small${active ? " active" : ""}`;
+				button.setAttribute("aria-pressed", String(active));
+			}
+			const activeLabel = filters.find(([id]) => id === filter)![1];
+			filterButton.innerHTML = `<i class="fas fa-filter me-1"></i>${filter === "all" ? "Filter" : activeLabel}<i class="fas fa-caret-down ms-1"></i>`;
+			filterButton.classList.toggle("btn-primary", filter !== "all");
+			filterButton.classList.toggle("btn-secondary", filter === "all");
+			settingsList.replaceChildren();
+			const filtering = q !== "" || filter !== "all";
+			if (currentPage) renderPageHeader(currentPage);
+			if (filtering) renderResults(q);
+			else if (currentPage) renderPage(currentPage);
+			else renderPageTiles();
+			if (filtering) {
+				for (const el of settingsList.querySelectorAll(
+					'[data-action="off"], [data-action="restore"]',
+				))
+					el.remove();
 			}
 		}
 
@@ -1327,25 +987,17 @@ export async function kilnSettings() {
 		searchInput.oninput = () => {
 			if (searchDebounce) clearTimeout(searchDebounce);
 			searchDebounce = setTimeout(() => {
-				const q = searchInput.value.toLowerCase();
-				if (currentTag) {
-					renderCategoryList();
-				} else if (q) {
-					showSearchResults(q);
-				} else {
-					hideSearchResults();
-					renderCategoryTiles();
-				}
+				currentPage = null;
+				undo = null;
+				render();
 			}, 150);
 		};
-		renderCategoryList();
 
 		const categoryParam = new URLSearchParams(window.location.search).get(
 			"category",
 		);
-		if (categoryParam && (groupOrder as string[]).includes(categoryParam)) {
-			renderCategoryDetail(categoryParam as Tags);
-		}
+		currentPage = pages.find((page) => page.id === categoryParam) ?? null;
+		render();
 
 		document
 			.getElementById("kiln-export-btn")!
@@ -1409,288 +1061,6 @@ export async function kilnSettings() {
 
 	const tabParam = new URLSearchParams(window.location.search).get("tab");
 	switchTab(tabParam && tabParam in panels ? tabParam : "about");
-}
-
-const AI_DISCLOSURE_LABELS: Record<string, string> = {
-	icon: "SynthID in icon",
-	thumbnail: "SynthID in thumbnail",
-};
-
-function initAdminWorldsTab(userId: number, panel: HTMLElement) {
-	panel.innerHTML = `
-		<div class="card mb-2">
-			<div class="card-header small fw-semibold">Label a World</div>
-			<div class="card-body">
-				<div class="d-flex gap-2 align-items-center flex-wrap">
-					<input id="kadmin-world-id" type="text" class="form-control form-control-sm" style="max-width:200px;" placeholder="World ID…" />
-					<button id="kadmin-world-load" class="btn btn-primary btn-sm">Load</button>
-					<span id="kadmin-world-status" class="small"></span>
-				</div>
-			</div>
-		</div>
-		<div class="small fw-semibold mb-2">Open reports</div>
-		<div id="kadmin-world-reports" class="mb-3"></div>
-		<div id="kadmin-world-detail"></div>
-		<div class="small fw-semibold mb-2 mt-3">Worlds with SynthID labels</div>
-		<div id="kadmin-world-list"></div>
-	`;
-
-	const input = document.getElementById("kadmin-world-id") as HTMLInputElement;
-	const loadBtn = document.getElementById(
-		"kadmin-world-load",
-	) as HTMLButtonElement;
-	const status = document.getElementById("kadmin-world-status")!;
-	const detail = document.getElementById("kadmin-world-detail")!;
-	const list = document.getElementById("kadmin-world-list")!;
-	const reports = document.getElementById("kadmin-world-reports")!;
-
-	const setStatus = (el: HTMLElement, text: string, tone = "muted") => {
-		el.className = `small text-${tone}`;
-		el.textContent = text;
-	};
-
-	async function loadReports() {
-		reports.innerHTML = `<p class="text-muted small">Loading…</p>`;
-		const result = await sendMessage("adminGetAiReports", userId);
-		if (!result.ok) {
-			reports.innerHTML = `<p class="text-danger small">Failed to load: ${escapeHtml(result.message)}</p>`;
-			return;
-		}
-		if (result.data.data.length === 0) {
-			reports.innerHTML = `<p class="text-muted small mb-0">No open reports.</p>`;
-			return;
-		}
-		reports.innerHTML = result.data.data
-			.map(
-				(r) => `
-				<div class="card mb-2">
-					<div class="card-body py-2">
-						<div class="d-flex align-items-center gap-2 flex-wrap">
-							<a class="small" href="/places/${r.placeId}" target="_blank" rel="noreferrer noopener">World ${r.placeId}</a>
-							<span class="badge ${r.kind === "missing" ? "bg-warning text-dark" : "bg-info text-dark"}">${r.kind === "missing" ? "Needs a label" : "Label is wrong"}</span>
-							<a class="small text-muted" href="/users/${r.userId}" target="_blank" rel="noreferrer noopener">User ${r.userId}</a>
-							<div class="ms-auto d-flex gap-1">
-								<button class="btn btn-outline-secondary btn-sm py-0" data-open="${r.placeId}">Open</button>
-								<button class="btn btn-success btn-sm py-0" data-review="${r.id}" data-action="resolve">Resolve</button>
-								<button class="btn btn-outline-danger btn-sm py-0" data-review="${r.id}" data-action="dismiss">Dismiss</button>
-							</div>
-						</div>
-						${r.details ? `<div class="small mt-1" style="white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(r.details)}</div>` : ""}
-					</div>
-				</div>`,
-			)
-			.join("");
-		for (const btn of reports.querySelectorAll<HTMLButtonElement>(
-			"[data-open]",
-		)) {
-			btn.addEventListener("click", () => {
-				input.value = btn.dataset.open!;
-				loadWorld(Number(btn.dataset.open));
-			});
-		}
-		for (const btn of reports.querySelectorAll<HTMLButtonElement>(
-			"[data-review]",
-		)) {
-			btn.addEventListener("click", async () => {
-				btn.disabled = true;
-				const outcome = await sendMessage("adminReviewAiReport", {
-					userId,
-					id: btn.dataset.review!,
-					action: btn.dataset.action as "resolve" | "dismiss",
-				});
-				if (!outcome.ok) {
-					btn.disabled = false;
-					btn.insertAdjacentHTML(
-						"afterend",
-						`<span class="text-danger small ms-1">Failed: ${escapeHtml(outcome.message)}</span>`,
-					);
-					return;
-				}
-				loadReports();
-			});
-		}
-	}
-
-	async function loadList() {
-		list.innerHTML = `<p class="text-muted small">Loading…</p>`;
-		const result = await sendMessage("adminListAiDisclosedPlaces", userId);
-		if (!result.ok) {
-			list.innerHTML = `<p class="text-danger small">Failed to load: ${escapeHtml(result.message)}</p>`;
-			return;
-		}
-		const worlds = result.data.data;
-		if (worlds.length === 0) {
-			list.innerHTML = `<p class="text-muted small">No worlds have been labelled yet.</p>`;
-			return;
-		}
-		list.innerHTML = worlds
-			.map(
-				(w) => `
-				<div class="card mb-2">
-					<div class="card-body py-2 d-flex align-items-center gap-2 flex-wrap">
-						<a class="small" href="/places/${w.placeId}" target="_blank" rel="noreferrer noopener">World ${w.placeId}</a>
-						${w.kinds.map((k) => `<span class="badge bg-warning text-dark">${escapeHtml(AI_DISCLOSURE_LABELS[k] ?? k)}</span>`).join(" ")}
-						<button class="btn btn-outline-secondary btn-sm ms-auto" data-edit="${w.placeId}">Edit</button>
-					</div>
-				</div>`,
-			)
-			.join("");
-		for (const btn of list.querySelectorAll<HTMLButtonElement>("[data-edit]")) {
-			btn.addEventListener("click", () => {
-				input.value = btn.dataset.edit!;
-				loadWorld(Number(btn.dataset.edit));
-			});
-		}
-	}
-
-	async function loadWorld(placeId: number) {
-		setStatus(status, "Loading…");
-		const result = await sendMessage("adminGetPlaceAiDisclosures", {
-			userId,
-			placeId,
-		});
-		if (!result.ok) {
-			detail.innerHTML = "";
-			setStatus(status, `Failed: ${result.message}`, "danger");
-			return;
-		}
-		setStatus(status, "");
-
-		const { images, disclosures } = result.data.data;
-		const find = (kind: string, hash = "") =>
-			disclosures.find(
-				(d) => d.kind === kind && d.imageHash === hash && d.active,
-			);
-
-		const toggle = (kind: string, label: string, hash = "") => `
-			<div class="form-check">
-				<input class="form-check-input" type="checkbox" id="kadmin-ai-${kind}-${escapeHtml(hash)}" data-kind="${kind}" data-hash="${escapeHtml(hash)}" ${find(kind, hash) ? "checked" : ""}>
-				<label class="form-check-label small" for="kadmin-ai-${kind}-${escapeHtml(hash)}">${label}</label>
-			</div>`;
-
-		const image = (
-			img: { hash: string; url: string },
-			kind: string,
-			size: number,
-		) => `
-			<div class="d-flex flex-column gap-1">
-				<img src="${escapeHtml(img.url)}" alt="" style="width:${size}px;height:auto;border-radius:6px;">
-				<code style="font-size:0.65rem;word-break:break-all;max-width:${size}px;">${escapeHtml(img.hash)}</code>
-				${toggle(kind, "SynthID watermark detected", img.hash)}
-			</div>`;
-
-		const stale = disclosures.filter((d) => !d.active);
-
-		detail.innerHTML = `
-			<div class="card mb-2">
-				<div class="card-body">
-					<div class="mb-3">
-						<div class="text-muted small mb-1">Icon</div>
-						${images.icon ? image(images.icon, "icon", 96) : '<span class="small text-muted">No icon found.</span>'}
-					</div>
-					<div>
-						<div class="text-muted small mb-1">Thumbnails</div>
-						<div class="d-flex gap-3 flex-wrap">
-							${images.thumbnails.map((t) => image(t, "thumbnail", 160)).join("") || '<span class="small text-muted">No thumbnails found.</span>'}
-						</div>
-					</div>
-					<div id="kadmin-world-action-status" class="small mt-2"></div>
-				</div>
-			</div>
-			${
-				stale.length
-					? `<div class="card mb-2"><div class="card-body">
-						<div class="text-muted small mb-2">Outdated (the image was changed, so these no longer show)</div>
-						${stale
-							.map(
-								(d) => `
-							<div class="d-flex align-items-center gap-2 mb-1 small">
-								<span class="badge bg-secondary">${escapeHtml(AI_DISCLOSURE_LABELS[d.kind] ?? d.kind)}</span>
-								<code style="font-size:0.7rem;">${escapeHtml(d.imageHash)}</code>
-								<button class="btn btn-outline-danger btn-sm py-0 ms-auto" data-remove="${d.id}">Remove</button>
-							</div>`,
-							)
-							.join("")}
-					</div></div>`
-					: ""
-			}
-		`;
-
-		const actionStatus = document.getElementById("kadmin-world-action-status")!;
-
-		for (const box of detail.querySelectorAll<HTMLInputElement>(
-			"[data-kind]",
-		)) {
-			box.addEventListener("change", async () => {
-				const kind = box.dataset.kind as "icon" | "thumbnail";
-				const hash = box.dataset.hash ?? "";
-				box.disabled = true;
-				setStatus(actionStatus, "Saving…");
-
-				const existing = find(kind, hash);
-				const outcome = box.checked
-					? await sendMessage("adminAddPlaceAiDisclosure", {
-							userId,
-							placeId,
-							kind,
-							imageHash: hash,
-						})
-					: existing
-						? await sendMessage("adminRemovePlaceAiDisclosure", {
-								userId,
-								id: existing.id,
-							})
-						: { ok: true as const };
-
-				if (!outcome.ok) {
-					box.checked = !box.checked;
-					box.disabled = false;
-					setStatus(actionStatus, `Failed: ${outcome.message}`, "danger");
-					return;
-				}
-				await loadWorld(placeId);
-				loadList();
-				const fresh = document.getElementById("kadmin-world-action-status");
-				if (fresh) setStatus(fresh, "Saved.", "success");
-			});
-		}
-
-		for (const btn of detail.querySelectorAll<HTMLButtonElement>(
-			"[data-remove]",
-		)) {
-			btn.addEventListener("click", async () => {
-				btn.disabled = true;
-				const outcome = await sendMessage("adminRemovePlaceAiDisclosure", {
-					userId,
-					id: Number(btn.dataset.remove),
-				});
-				if (!outcome.ok) {
-					btn.disabled = false;
-					setStatus(actionStatus, `Failed: ${outcome.message}`, "danger");
-					return;
-				}
-				await loadWorld(placeId);
-				loadList();
-			});
-		}
-	}
-
-	loadBtn.addEventListener("click", () => {
-		const id = Number(input.value.trim());
-		if (Number.isInteger(id) && id > 0) loadWorld(id);
-		else setStatus(status, "Enter a valid world ID.", "danger");
-	});
-	input.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") loadBtn.click();
-	});
-
-	loadReports();
-	loadList();
-}
-
-function initAdminTab(userId: number) {
-	const inner = document.getElementById("kiln-admin-inner") as HTMLElement;
-	initAdminWorldsTab(userId, inner);
 }
 
 const FEEDBACK_TYPE_LABELS = {
@@ -3209,47 +2579,6 @@ function initDebugTab(container: HTMLElement) {
 	document
 		.getElementById("kd-refresh-storage")!
 		.addEventListener("click", loadStorageOverview);
-}
-
-function openProfileThemeEffectsModal(
-	subs: NonNullable<SettingData["config"]>,
-	getValue: (subsetting: string) => unknown,
-	setValue: (subsetting: string, value: boolean) => void,
-) {
-	const modal = createModal();
-	modal.style.maxHeight = "85vh";
-	modal.style.overflowY = "auto";
-	modal.addEventListener("close", () => modal.remove());
-	modal.innerHTML = `
-		<div class="d-flex justify-content-between align-items-center mb-2">
-			<h5 class="mb-0">Allowed Profile Theme Effects</h5>
-			<button class="btn-close" data-close aria-label="Close"></button>
-		</div>
-		<p class="text-muted small mb-3">Choose which parts of other users' custom profile themes are allowed to load.</p>
-		<div data-body></div>
-		<div class="d-flex justify-content-end mt-3">
-			<button class="btn btn-sm btn-primary" data-close>Done</button>
-		</div>
-	`;
-	const body = modal.querySelector("[data-body]") as HTMLElement;
-	for (const sub of subs) {
-		const span = document.createElement("span");
-		span.className = "form-check form-switch d-block mb-1";
-		const id = `kiln-pte-opt-${sub.subsetting}`;
-		span.innerHTML = `<input class="form-check-input" type="checkbox" role="switch" id="${id}" /><label class="form-check-label" for="${id}">${sub.label}</label>`;
-		const checkbox = span.querySelector<HTMLInputElement>(".form-check-input")!;
-		checkbox.checked = (getValue(sub.subsetting) ??
-			sub.default ??
-			false) as boolean;
-		checkbox.addEventListener("change", () =>
-			setValue(sub.subsetting, checkbox.checked),
-		);
-		body.appendChild(span);
-	}
-	for (const el of modal.querySelectorAll("[data-close]")) {
-		el.addEventListener("click", () => modal.close());
-	}
-	modal.showModal();
 }
 
 async function checkKilnBan(userId: number) {

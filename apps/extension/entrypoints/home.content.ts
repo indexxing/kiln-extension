@@ -21,6 +21,10 @@ import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
 import { JOLLYTORIA_PARAM, showJollytoriaPage } from "@/utils/jollytoria";
 import { dressJollytoriaCard } from "@/utils/jollytoriaCard";
 import {
+	getBlockedUserIds,
+	searchUnblockedUsers,
+} from "@/utils/polytoriaBlocks";
+import {
 	formatRecapPost,
 	parseRecapYearParam,
 	RECAP_NAME,
@@ -30,7 +34,11 @@ import {
 } from "@/utils/recap";
 import { downloadRecapCard } from "@/utils/recapCard";
 import { openRecapReel } from "@/utils/recapReel";
-import { recapStyles, recapWidgetHtml } from "@/utils/recapView";
+import {
+	openRecapUnwrap,
+	recapStyles,
+	recapWidgetHtml,
+} from "@/utils/recapView";
 import fallbackConfig from "@/utils/static/fallbackConfig.json";
 import {
 	_bestFriends,
@@ -131,7 +139,15 @@ async function favoritedPlaces(showDisclosures: boolean) {
 	)[0] as HTMLElement;
 	const column = document.getElementsByClassName("col-lg-8")[0];
 
-	if (
+	const jollyCalendar = Array.from(column.children).find(
+		(child) =>
+			child.matches(".jolly26-container") ||
+			child.querySelector(".jolly26-container"),
+	);
+
+	if (jollyCalendar) {
+		jollyCalendar.after(container);
+	} else if (
 		document.getElementsByClassName("home-event-container")[0] === undefined
 	) {
 		column.insertBefore(container, column.children[0]);
@@ -1184,6 +1200,13 @@ async function myFeedPosts() {
 	}
 }
 
+async function withoutBlockedAuthors<
+	T extends { author: { polytoriaId: number } },
+>(entries: T[]): Promise<T[]> {
+	const blocked = await getBlockedUserIds();
+	return entries.filter((entry) => !blocked.has(entry.author.polytoriaId));
+}
+
 async function searchFeedPosts() {
 	const SORT_OPTIONS = [
 		{ value: "relevance", label: "Relevance" },
@@ -1395,7 +1418,7 @@ async function searchFeedPosts() {
 			const trimmed = text.trim();
 			if (trimmed.length < 2) return [];
 
-			const result = await sendMessage("searchUsersByActivity", trimmed);
+			const result = await searchUnblockedUsers(trimmed);
 			if (!result.ok) return [];
 			return result.data.map((u) => ({ id: u.userId, label: u.username }));
 		};
@@ -1634,18 +1657,22 @@ async function searchFeedPosts() {
 				return;
 			}
 
+			const entries = await withoutBlockedAuthors(result.data.entries);
+			if (thisRequest !== requestId) return;
+
 			resultsContainer.innerHTML = "";
-			if (result.data.entries.length === 0) {
+			nextPage = result.data.nextPage;
+			if (entries.length === 0) {
 				resultsContainer.innerHTML = `<div class="text-center text-danger border border-danger rounded p-2">No feed posts matched your search.</div>`;
+				setLoadMoreState(loadMoreButton, nextPage === null ? "hidden" : "idle");
 				return;
 			}
 
-			for (const entry of result.data.entries) {
+			for (const entry of entries) {
 				resultsContainer.appendChild(renderFeedEntry(entry));
 			}
 			sendMessage("registerBootstrapElements");
 
-			nextPage = result.data.nextPage;
 			setLoadMoreState(loadMoreButton, nextPage === null ? "done" : "idle");
 		};
 
@@ -1662,7 +1689,7 @@ async function searchFeedPosts() {
 				return;
 			}
 
-			for (const entry of result.data.entries) {
+			for (const entry of await withoutBlockedAuthors(result.data.entries)) {
 				resultsContainer.appendChild(renderFeedEntry(entry));
 			}
 			sendMessage("registerBootstrapElements");
@@ -1816,12 +1843,20 @@ async function recap(showDisclosures: boolean) {
 			button.disabled = true;
 			button.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Loading your ${year}...`;
 		}
-		const result = await load(year);
+		const unwrap = openRecapUnwrap(year, imageUrl);
+		const result = await load(year).catch(
+			(): Result<Recap> => ({
+				ok: false,
+				code: "UNKNOWN",
+				message: "Couldn't load your recap. Try refreshing the page.",
+			}),
+		);
 		if (button && label !== undefined) {
 			button.disabled = false;
 			button.innerHTML = label;
 		}
 		if (!result.ok) {
+			unwrap?.dismiss();
 			const error = column.querySelector<HTMLElement>(
 				'[data-kiln="recap-error"]',
 			);
@@ -1833,7 +1868,11 @@ async function recap(showDisclosures: boolean) {
 			return;
 		}
 		column.querySelector('[data-kiln="recap-error"]')?.classList.add("d-none");
+		if (unwrap?.isCancelled()) return;
+		await unwrap?.burst();
+		if (unwrap?.isCancelled()) return;
 		playReel(result.data);
+		unwrap?.dismiss();
 	};
 
 	if (widgetYear !== null) {
@@ -1850,13 +1889,6 @@ async function recap(showDisclosures: boolean) {
 			'[data-kiln="recap-open"]',
 		)!;
 		button.addEventListener("click", () => open(widgetYear, button));
-
-		load(widgetYear).then((result) => {
-			if (!result.ok || result.data.worlds.worldsPlayed < 2) return;
-			const teaser = widget.querySelector('[data-kiln="recap-teaser"]');
-			if (teaser)
-				teaser.textContent = `You played ${result.data.worlds.worldsPlayed} worlds this year. Can you guess your favorite?`;
-		});
 	}
 
 	if (requestedYear !== null) {

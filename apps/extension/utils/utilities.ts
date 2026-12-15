@@ -40,6 +40,9 @@ import type {
 const KILN_DISCLOSURE_TITLE =
 	"This is a Kiln extension feature, not part of Polytoria.";
 
+const KILN_FLAME_SVG =
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#FF9233" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>';
+
 export const DEFAULT_PLACE_THUMBNAILS = [
 	"https://cdn.polytoria.com/static/dft1-xzU-zWxM.png",
 	"https://cdn.polytoria.com/static/dft2-DBQ3ipQw.png",
@@ -51,19 +54,21 @@ export const DEFAULT_PLACE_THUMBNAILS = [
 
 export function kilnDisclosureBadgeHtml(show: boolean): string {
 	if (!show) return "";
-	return `<span class="badge bg-warning text-dark ms-1" style="font-size:0.6rem;font-weight:600;vertical-align:middle;" title="${KILN_DISCLOSURE_TITLE}">Kiln</span>`;
+	return createKilnDisclosureBadge().outerHTML;
 }
 
 export function createKilnDisclosureBadge(): HTMLSpanElement {
 	const badge = document.createElement("span");
-	badge.className = "badge bg-warning text-dark ms-1";
+	badge.className = "ms-1";
 	Object.assign(badge.style, {
-		fontSize: "0.6rem",
-		fontWeight: "600",
+		display: "inline-block",
+		lineHeight: "1",
 		verticalAlign: "middle",
 	});
 	badge.title = KILN_DISCLOSURE_TITLE;
-	badge.textContent = "Kiln";
+	badge.setAttribute("role", "img");
+	badge.setAttribute("aria-label", "Kiln");
+	badge.innerHTML = KILN_FLAME_SVG;
 	return badge;
 }
 

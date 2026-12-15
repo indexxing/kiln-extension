@@ -188,7 +188,7 @@ export async function fetchConfig(): Promise<FetchedConfig> {
 			resolvedUrls: { ...endpoints, extension: KILN_API_BASE },
 		};
 	}
-	return dedupe("getConfig", () =>
+	const config: FetchedConfig = await dedupe("getConfig", () =>
 		pullCache(
 			"remoteConfig",
 			async () => {
@@ -223,6 +223,7 @@ export async function fetchConfig(): Promise<FetchedConfig> {
 			false,
 		),
 	);
+	return { ...config, limits: { ...fallbackConfig.limits, ...config.limits } };
 }
 
 export async function requireApi(apiName: ApiTypes): Promise<FetchedConfig> {
