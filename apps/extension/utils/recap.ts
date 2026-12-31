@@ -16,6 +16,8 @@
 
 import type { Extension, PolyTrack } from "@kiln/schemas";
 import preferences from "@/public/preferences.json";
+import { RECAP_GIFT_EVENTS } from "@/utils/recapGifts";
+import { RECAP_EVENT_PRIZES, type RecapPrize } from "@/utils/recapPrizes";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -31,7 +33,21 @@ export const RECAP_NAME =
 
 export const RECAP_FIRST_YEAR = 2024;
 
-export const RECAP_CACHE_VERSION = 8;
+export const RECAP_CACHE_VERSION = 12;
+
+const RECAP_LAST_DAYS: Record<number, string> = {
+	2026: "2026-12-30",
+};
+
+export function recapLastDay(year: number): string {
+	return RECAP_LAST_DAYS[year] ?? `${year}-12-31`;
+}
+
+function recapEndDay(year: number): string {
+	return new Date(Date.parse(`${recapLastDay(year)}T00:00:00Z`) + DAY_MS)
+		.toISOString()
+		.slice(0, 10);
+}
 
 export const MONTH_NAMES = [
 	"January",
@@ -88,14 +104,26 @@ export type RecapEventItem = {
 	name: string;
 	thumbnailUrl: string;
 	owned: boolean;
+	prize?: RecapPrize;
+};
+
+export type RecapGift = {
+	id: number;
+	world: string;
+	name: string;
+	thumbnailUrl: string;
+	owned: boolean;
+	playtimeMs: number;
 };
 
 export type RecapEvent = RecapEventConfig & {
+	gifts?: RecapGift[] | null;
 	playtimeMs: number;
 	sessions: number;
 	firstPlayed: string | null;
 	peakPlayers: number | null;
 	items: RecapEventItem[] | null;
+	missingPrizes?: number;
 };
 
 export type RecapPersona = {
@@ -136,6 +164,7 @@ export type Recap = {
 		replies: number;
 		activeDays: number;
 		sitewideTotal: number | null;
+		words: number | null;
 		categories: { id: string; label: string; count: number }[];
 	};
 	feed: {
@@ -214,6 +243,7 @@ export type RecapInput = {
 	topThread: PolyTrack.ForumEntry | null;
 	mostViewedThread: PolyTrack.ForumEntry | null;
 	feedPosts: PolyTrack.FeedEntry[];
+	forumSample?: PolyTrack.ForumEntry[];
 	ranks: PolyTrack.UserChartsApi | null;
 	profile: PolyTrack.UserApi | null;
 	worldSessions: {
@@ -277,7 +307,7 @@ export function playtimeHours(ms: number): number {
 function localYearBounds(year: number) {
 	return {
 		start: new Date(year, 0, 1).getTime(),
-		end: new Date(year + 1, 0, 1).getTime(),
+		end: new Date(`${recapEndDay(year)}T00:00:00`).getTime(),
 	};
 }
 
@@ -457,17 +487,77 @@ function summarizeWorlds(
 	};
 }
 
+function summarizeGifts(
+	year: number,
+	input: RecapInput,
+	slug: string,
+	items: RecapEventItem[] | null,
+) {
+	const event = RECAP_GIFT_EVENTS[slug];
+	const from = Date.parse(event.from);
+	const until = Date.parse(event.until);
+	const byWorld = event.doors.map((door) =>
+		sessionsInYear(
+			year,
+			input.worldSessions.find((world) => world.placeId === door.placeId)
+				?.sessions ?? [],
+		).filter((session) => {
+			const started = Date.parse(session.startedAt);
+			return started >= from && started < until;
+		}),
+	);
+	const gifts =
+		items &&
+		event.doors.flatMap((door, index) => {
+			const gift = items.find((item) => item.id === door.giftId);
+			const reward = items.find((item) => item.id === door.rewardId);
+			const shown = reward?.owned ? reward : (gift ?? reward);
+			if (!shown) return [];
+			return [
+				{
+					id: shown.id,
+					world: door.world,
+					name: shown.name,
+					thumbnailUrl: shown.thumbnailUrl,
+					owned: Boolean(gift?.owned || reward?.owned),
+					playtimeMs: byWorld[index].reduce(
+						(sum, session) => sum + Math.max(0, session.duration),
+						0,
+					),
+				},
+			];
+		});
+	return { sessions: byWorld.flat(), gifts };
+}
+
 function summarizeEvents(year: number, input: RecapInput): RecapEvent[] {
 	return input.events.map(({ config, items, peakPlayers, ownedItemIds }) => {
 		const owned =
 			input.ownedAssetIds || ownedItemIds
 				? new Set([...(input.ownedAssetIds ?? []), ...(ownedItemIds ?? [])])
 				: null;
-		const sessions = sessionsInYear(
-			year,
-			input.worldSessions.find((world) => world.placeId === config.placeId)
-				?.sessions ?? [],
-		);
+		const prizes = RECAP_EVENT_PRIZES[config.slug];
+		const listed =
+			items && prizes ? items.filter((item) => item.name in prizes) : items;
+		const marked =
+			listed && owned
+				? listed.map((item) => ({
+						...item,
+						owned: owned.has(item.id),
+						prize: prizes?.[item.name],
+					}))
+				: null;
+		const gifted =
+			config.slug in RECAP_GIFT_EVENTS
+				? summarizeGifts(year, input, config.slug, marked)
+				: null;
+		const sessions =
+			gifted?.sessions ??
+			sessionsInYear(
+				year,
+				input.worldSessions.find((world) => world.placeId === config.placeId)
+					?.sessions ?? [],
+			);
 		const firstPlayed = sessions.reduce<string | null>(
 			(first, session) =>
 				!first || session.startedAt < first ? session.startedAt : first,
@@ -475,6 +565,8 @@ function summarizeEvents(year: number, input: RecapInput): RecapEvent[] {
 		);
 		return {
 			...config,
+			missingPrizes:
+				prizes && listed ? Object.keys(prizes).length - listed.length : 0,
 			playtimeMs: sessions.reduce(
 				(sum, session) => sum + Math.max(0, session.duration),
 				0,
@@ -482,10 +574,8 @@ function summarizeEvents(year: number, input: RecapInput): RecapEvent[] {
 			sessions: sessions.length,
 			firstPlayed,
 			peakPlayers,
-			items:
-				items && owned
-					? items.map((item) => ({ ...item, owned: owned.has(item.id) }))
-					: null,
+			items: marked,
+			gifts: gifted?.gifts,
 		};
 	});
 }
@@ -617,7 +707,7 @@ function summarizeProfile(
 		a.createdAt.localeCompare(b.createdAt),
 	);
 	const yearStart = `${year}-01-01`;
-	const yearEnd = `${year + 1}-01-01`;
+	const yearEnd = recapEndDay(year);
 	const inYear = states.filter(
 		(state) => state.createdAt >= yearStart && state.createdAt < yearEnd,
 	);
@@ -731,6 +821,7 @@ export function pickPersona(
 		(event) =>
 			event.items &&
 			event.items.length > 0 &&
+			!event.missingPrizes &&
 			event.items.every((item) => item.owned),
 	);
 	if (completed) {
@@ -815,7 +906,75 @@ export function pickPersona(
 	};
 }
 
-export function buildRecap(input: RecapInput): Recap {
+function clipStats(
+	year: number,
+	stats: PolyTrack.ActivityStatsApi,
+): PolyTrack.ActivityStatsApi {
+	const end = Date.parse(`${recapEndDay(year)}T00:00:00Z`);
+	return {
+		...stats,
+		series: stats.series.map((entry) => ({
+			...entry,
+			points: entry.points.filter((point) => Date.parse(point._time) < end),
+		})),
+	};
+}
+
+function clipInput(input: RecapInput): RecapInput {
+	const { year } = input;
+	const end = Date.parse(`${recapEndDay(year)}T00:00:00Z`);
+	return {
+		...input,
+		forumByCategory: clipStats(year, input.forumByCategory),
+		forumByType: clipStats(year, input.forumByType),
+		feedByType: clipStats(year, input.feedByType),
+		forumSitewide: input.forumSitewide && clipStats(year, input.forumSitewide),
+		feedSitewide: input.feedSitewide && clipStats(year, input.feedSitewide),
+		feedPosts: input.feedPosts.filter(
+			(entry) => Date.parse(entry.postedAt) < end,
+		),
+		forumSample: input.forumSample?.filter(
+			(entry) => Date.parse(entry.postedAt) < end,
+		),
+	};
+}
+
+export function countWords(content: string): number {
+	const text = content
+		.replace(/^\s*>.*$/gm, " ")
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+		.replace(/https?:\/\/\S+/g, " ");
+	return text.match(/[\p{L}\p{N}]+(?:['’]\p{L}+)*/gu)?.length ?? 0;
+}
+
+export function estimateForumWords(
+	sample: PolyTrack.ForumEntry[],
+	totalPosts: number,
+): number | null {
+	if (sample.length === 0 || totalPosts <= 0) return null;
+	const words = sample.reduce(
+		(sum, entry) => sum + countWords(entry.content),
+		0,
+	);
+	const estimate = (words / sample.length) * totalPosts;
+	const step = 10 ** Math.max(0, Math.floor(Math.log10(estimate || 1)) - 1);
+	return Math.round(estimate / step) * step;
+}
+
+const BEE_MOVIE_SCRIPT_WORDS = 9500;
+
+export function beeMovieComparison(words: number): string {
+	const ratio = words / BEE_MOVIE_SCRIPT_WORDS;
+	if (ratio < 0.95)
+		return `That's ${Math.max(1, Math.round(ratio * 100))}% of the Bee Movie script.`;
+	if (ratio <= 1.05) return "That's about the whole Bee Movie script.";
+	const times = ratio < 10 ? Math.round(ratio * 10) / 10 : Math.round(ratio);
+	return `That's the Bee Movie script ${times.toLocaleString("en-US")} times over.`;
+}
+
+export function buildRecap(source: RecapInput): Recap {
+	const input = clipInput(source);
 	const { year } = input;
 	const forumDaily = seriesToDaily(year, input.forumByCategory.series);
 	const feedDaily = seriesToDaily(year, input.feedByType.series);
@@ -832,8 +991,10 @@ export function buildRecap(input: RecapInput): Recap {
 		.filter((category) => category.count > 0)
 		.sort((a, b) => b.count - a.count);
 
+	const forumTotal = sumSeries(input.forumByCategory.series);
 	const forum = {
-		total: sumSeries(input.forumByCategory.series),
+		total: forumTotal,
+		words: estimateForumWords(input.forumSample ?? [], forumTotal),
 		threads: sumSeries(input.forumByType.series, "thread"),
 		replies: sumSeries(input.forumByType.series, "reply"),
 		activeDays: forumDaily.filter((count) => count > 0).length,
@@ -1008,7 +1169,11 @@ export function formatRecapPost(summary: Recap): {
 		lines.push("", "## Events");
 		for (const event of events) {
 			const parts: string[] = [];
-			if (event.items && event.items.length > 0)
+			if (event.gifts && event.gifts.length > 0)
+				parts.push(
+					`${event.gifts.filter((gift) => gift.owned).length}/${event.gifts.length} gifts`,
+				);
+			else if (event.items && event.items.length > 0)
 				parts.push(
 					`${event.items.filter((item) => item.owned).length}/${event.items.length} items`,
 				);
@@ -1188,9 +1353,9 @@ export function playStyleFor(hour: number): {
 }
 
 export function eventParticipated(event: RecapEvent): boolean {
-	return (
-		event.sessions > 0 || (event.items?.some((item) => item.owned) ?? false)
-	);
+	const owned = event.items?.some((item) => item.owned) ?? false;
+	if (event.slug in RECAP_GIFT_EVENTS) return owned;
+	return event.sessions > 0 || owned;
 }
 
 export type KilnStat = { icon: string; label: string; count: number };

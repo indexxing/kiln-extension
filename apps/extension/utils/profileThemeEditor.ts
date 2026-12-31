@@ -207,7 +207,7 @@ function usesHanukkahEffects(extras: ProfileThemeExtras): boolean {
 	);
 }
 
-const NEW_YEARS_FLAG = "features.customProfileThemes.newYearsEffects";
+const NEW_YEARS_FLAG = "features.customProfileThemes.newYearsEffects123126";
 const EXTREME_DENSITY_FLAG = "features.customProfileThemes.extremeDensity";
 
 function usesNewYearsEffects(extras: ProfileThemeExtras): boolean {

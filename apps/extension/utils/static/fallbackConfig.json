@@ -1,5 +1,5 @@
 {
-	"latestVersion": "2.18.0",
+	"latestVersion": "2.19.0",
 	"notices": [],
 	"apiAvailability": {
 		"public": true,
@@ -16,7 +16,8 @@
 		"features.customProfileThemes.extremeDensity": true,
 		"features.customProfileThemes.halloweenEffects": false,
 		"features.customProfileThemes.hanukkahEffects": true,
-		"features.customProfileThemes.newYearsEffects": false,
+		"features.customProfileThemes.newYearsEffects": true,
+		"features.customProfileThemes.newYearsEffects123126": true,
 		"features.customProfileThemes.thanksgivingEffects": false,
 		"features.customProfileThemes.useThisTheme": false,
 		"features.eventProgressTracker.enabled": false,
@@ -28,8 +29,16 @@
 		"features.placeAIDisclosures.enabled": false,
 		"features.placeAIDisclosures.hide": true,
 		"features.placeRecommendations.enabled": false,
-		"features.recap.enabled": false,
+		"features.recap.enabled": true,
 		"features.recap.hide": true,
+		"features.recap.slides.jollytoria.enabled": true,
+		"features.recap.slides.kiln.enabled": true,
+		"features.recap.slides.trickOToria.enabled": true,
+		"features.recap123126.enabled": true,
+		"features.recap123126.hide": true,
+		"features.recap123126.slides.jollytoria.enabled": true,
+		"features.recap123126.slides.kiln.enabled": true,
+		"features.recap123126.slides.trickOToria.enabled": true,
 		"features.sideProjectForumCard.dismissible": false,
 		"features.sideProjectForumCard.enabled": true,
 		"general.addon.released": false
@@ -64,13 +73,13 @@
 		"maxGroupMessageLength": 1000,
 		"maxSyncedBlocks": 5000,
 		"giftAudioBricks": 150,
-		"giftAudioPoolBricks": 1500,
+		"giftAudioPoolBricks": 2500,
 		"giftDrawMinKilnDays": 30,
-		"giftMeshes": 5,
-		"giftMinKilnDays": 30,
+		"giftMeshes": 10,
+		"giftMinKilnDays": 0,
 		"giftMinPlaceVisits": 0,
 		"giftMaxRiskScore": 30,
-		"giftMaxWorldIdleDays": 60
+		"giftMaxWorldIdleDays": 0
 	},
 	"currentEvent": {
 		"name": "Jollytoria",
@@ -84,18 +93,18 @@
 	"recapEvents": {
 		"2026": [
 			{
-				"slug": "treasure25",
-				"name": "Treasure O' Toria 2025",
-				"placeId": 12341,
-				"icon": "fa-skull-crossbones",
-				"accent": "#38bdf8"
-			},
-			{
 				"slug": "halloween26",
 				"name": "Trick O' Toria 2026: Trouble in Samhaven",
 				"placeId": 145500,
 				"icon": "fa-ghost",
 				"accent": "#fb923c"
+			},
+			{
+				"slug": "christmas26",
+				"name": "12 Days of Jollytoria",
+				"placeId": 76181,
+				"icon": "fa-gift",
+				"accent": "#ef4444"
 			}
 		]
 	},

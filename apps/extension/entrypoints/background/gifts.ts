@@ -61,6 +61,19 @@ onMessage("claimGift", ({ data: userId }) =>
 	),
 );
 
+onMessage("getGiftAccess", ({ data: userId }) =>
+	handle(() =>
+		withAuthSession(userId, async (token, config) => {
+			const result = await safeFetch(
+				`${config.resolvedUrls.extension}gifts/me/access`,
+				Gifts.AccessSchema,
+				{ headers: auth(token) },
+			);
+			return result.data.eligible;
+		}),
+	),
+);
+
 onMessage("getGiftStatus", ({ data: userId }) =>
 	handle(() =>
 		withAuthSession(userId, async (token, config) => {

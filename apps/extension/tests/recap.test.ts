@@ -17,8 +17,11 @@
 import { describe, expect, test } from "bun:test";
 import { Extension, type PolyTrack } from "@kiln/schemas";
 import {
+	beeMovieComparison,
 	buildRecap,
+	countWords,
 	daysInYear,
+	estimateForumWords,
 	formatDuration,
 	formatRecapPost,
 	kilnStats,
@@ -35,6 +38,7 @@ import {
 	seriesToDaily,
 	shareOf,
 } from "@/utils/recap";
+import { RECAP_EVENT_PRIZES } from "@/utils/recapPrizes";
 
 const YEAR = 2026;
 
@@ -116,7 +120,7 @@ function input(overrides: Partial<RecapInput> = {}): RecapInput {
 		),
 		feedByType: stats(
 			series("parent", "Posts", { "2026-03-04": 1 }),
-			series("reply", "Replies", { "2026-12-31": 1 }),
+			series("reply", "Replies", { "2026-12-30": 1 }),
 		),
 		forumSitewide: stats(series("posts", "Posts", { "2026-01-01": 800 })),
 		feedSitewide: null,
@@ -344,8 +348,12 @@ describe("worlds and events", () => {
 					{
 						config: SAMHAVEN,
 						items: [
-							{ id: 1, name: "Hat", thumbnailUrl: "https://x/1.png" },
-							{ id: 2, name: "Tote", thumbnailUrl: "https://x/2.png" },
+							{
+								id: 1,
+								name: "Ghoulish Baseball Cap",
+								thumbnailUrl: "https://x/1.png",
+							},
+							{ id: 2, name: "Trick-O-Tote", thumbnailUrl: "https://x/2.png" },
 						],
 						peakPlayers: 279,
 					},
@@ -368,7 +376,7 @@ describe("worlds and events", () => {
 				events: [
 					{
 						config: SAMHAVEN,
-						items: [{ id: 1, name: "Hat", thumbnailUrl: "" }],
+						items: [{ id: 1, name: "Ghoulish Baseball Cap", thumbnailUrl: "" }],
 						peakPlayers: null,
 					},
 				],
@@ -377,17 +385,37 @@ describe("worlds and events", () => {
 		expect(summary.events[0].items).toBeNull();
 	});
 
-	test("picks the completionist persona for a finished event", () => {
+	test("counts only the obtainable Samhaven prizes", () => {
 		const summary = buildRecap(
 			input({
 				events: [
 					{
 						config: SAMHAVEN,
-						items: [{ id: 1, name: "Hat", thumbnailUrl: "" }],
+						items: [
+							{ id: 1, name: "Sugar Rush Wings", thumbnailUrl: "" },
+							{ id: 2, name: "Spirit", thumbnailUrl: "" },
+						],
 						peakPlayers: null,
 					},
 				],
 				ownedAssetIds: [1],
+			}),
+		);
+		const [event] = summary.events;
+		expect(event.items?.map((item) => item.name)).toEqual(["Sugar Rush Wings"]);
+		expect(event.items?.[0].prize).toEqual({ source: "candy", cost: 25000 });
+		expect(event.missingPrizes).toBe(12);
+		expect(summary.persona.id).not.toBe("completionist");
+	});
+
+	test("picks the completionist persona for a finished event", () => {
+		const items = Object.keys(RECAP_EVENT_PRIZES.halloween26).map(
+			(name, index) => ({ id: index + 1, name, thumbnailUrl: "" }),
+		);
+		const summary = buildRecap(
+			input({
+				events: [{ config: SAMHAVEN, items, peakPlayers: null }],
+				ownedAssetIds: items.map((item) => item.id),
 			}),
 		);
 		expect(summary.persona.id).toBe("completionist");
@@ -439,7 +467,7 @@ describe("worlds and events", () => {
 					events: [
 						{
 							config: SAMHAVEN,
-							items: [{ id: 2, name: "Tote", thumbnailUrl: "" }],
+							items: [{ id: 2, name: "Trick-O-Tote", thumbnailUrl: "" }],
 							peakPlayers: null,
 						},
 					],
@@ -485,6 +513,103 @@ describe("recapInsights", () => {
 		const ids = recapInsights(buildRecap(input())).map((insight) => insight.id);
 		expect(ids).not.toContain("bigDay");
 		expect(ids).not.toContain("streak");
+	});
+});
+
+describe("recap cutoff", () => {
+	test("ignores anything after December 30, 2026", () => {
+		const play = (id: string, startedAt: string) => ({
+			id,
+			gameName: "Hangout",
+			duration: HOUR,
+			startedAt,
+		});
+		const summary = buildRecap(
+			input({
+				forumByCategory: stats(
+					series("5", "Off Topic", {
+						"2026-12-30": 2,
+						"2026-12-31": 7,
+					}),
+				),
+				worldSessions: [
+					{
+						placeId: 3,
+						sessions: [
+							play("a", "2026-12-30T12:00:00.000Z"),
+							play("b", "2026-12-31T12:00:00.000Z"),
+						] as any,
+					},
+				],
+			}),
+		);
+		expect(summary.forum.total).toBe(2);
+		expect(summary.worlds.sessions).toBe(1);
+	});
+});
+
+describe("Jollytoria gifts", () => {
+	const jolly = {
+		slug: "christmas26",
+		name: "12 Days of Jollytoria",
+		placeId: 76181,
+		icon: "fa-gift",
+		accent: "#ef4444",
+	};
+	const build = (ownedAssetIds: number[]) =>
+		buildRecap(
+			input({
+				worldSessions: [
+					{
+						placeId: 76181,
+						sessions: [
+							{
+								id: "before",
+								gameName: "Rogue Murderer",
+								duration: 5 * HOUR,
+								startedAt: "2026-12-01T12:00:00.000Z",
+							},
+							{
+								id: "during",
+								gameName: "Rogue Murderer",
+								duration: HOUR,
+								startedAt: "2026-12-14T12:00:00.000Z",
+							},
+						] as any,
+					},
+				],
+				events: [
+					{
+						config: jolly,
+						items: [
+							{ id: 278394, name: "Gift", thumbnailUrl: "" },
+							{ id: 284435, name: "Unfortunate Snowman", thumbnailUrl: "" },
+						],
+						peakPlayers: null,
+					},
+				],
+				ownedAssetIds,
+			}),
+		);
+
+	test("counts a gift and its reward as one door", () => {
+		const [event] = build([278394, 284435]).events;
+		expect(event.gifts).toEqual([
+			{
+				id: 284435,
+				world: "Rogue Murderer",
+				name: "Unfortunate Snowman",
+				thumbnailUrl: "",
+				owned: true,
+				playtimeMs: HOUR,
+			},
+		]);
+		expect(event.playtimeMs).toBe(HOUR);
+		expect(reelSlideIds(build([278394]))).toContain("event:christmas26");
+	});
+
+	test("skips the slide without a gift", () => {
+		expect(reelSlideIds(build([]))).not.toContain("event:christmas26");
 	});
 });
 
@@ -539,7 +664,7 @@ describe("highlight reel", () => {
 			],
 		},
 	];
-	const treasure = { ...SAMHAVEN, slug: "treasure25", placeId: 12341 };
+	const unvisited = { ...SAMHAVEN, slug: "egghunt26", placeId: 12341 };
 
 	test("includes world and attended event slides only", () => {
 		const ids = reelSlideIds(
@@ -547,7 +672,7 @@ describe("highlight reel", () => {
 				input({
 					worldSessions,
 					events: [
-						{ config: treasure, items: null, peakPlayers: null },
+						{ config: unvisited, items: null, peakPlayers: null },
 						{ config: SAMHAVEN, items: null, peakPlayers: 279 },
 					],
 				}),
@@ -558,7 +683,7 @@ describe("highlight reel", () => {
 		expect(ids).toContain("playtime");
 		expect(ids).toContain("topWorld");
 		expect(ids).toContain("event:halloween26");
-		expect(ids).not.toContain("event:treasure25");
+		expect(ids).not.toContain("event:egghunt26");
 		expect(ids).toContain("insight:rank");
 	});
 
@@ -568,7 +693,7 @@ describe("highlight reel", () => {
 				input({
 					events: [
 						{
-							config: treasure,
+							config: unvisited,
 							items: [{ id: 7, name: "Coin", thumbnailUrl: "" }],
 							peakPlayers: null,
 						},
@@ -577,7 +702,7 @@ describe("highlight reel", () => {
 				}),
 			),
 		);
-		expect(ids).toContain("event:treasure25");
+		expect(ids).toContain("event:egghunt26");
 	});
 
 	test("skips world slides without playtime", () => {
@@ -778,7 +903,7 @@ describe("wrapped extras", () => {
 				events: [
 					{
 						config: SAMHAVEN,
-						items: [{ id: 1, name: "Hat", thumbnailUrl: "" }],
+						items: [{ id: 1, name: "Ghoulish Baseball Cap", thumbnailUrl: "" }],
 						peakPlayers: null,
 					},
 				],
@@ -794,5 +919,36 @@ describe("wrapped extras", () => {
 			playtimeMs: 1.5 * HOUR,
 		});
 		expect(JSON.stringify(snapshot)).not.toContain("hello world");
+	});
+});
+
+describe("forum word estimate", () => {
+	test("skips quotes and links", () => {
+		expect(
+			countWords(
+				"> quoted text\nI don't see [the docs](https://a.b/c) https://d.e",
+			),
+		).toBe(5);
+	});
+
+	test("extrapolates the sample average", () => {
+		const sample = [
+			{ content: "one two three" },
+			{ content: "one two three four five" },
+		] as Parameters<typeof estimateForumWords>[0];
+		expect(estimateForumWords(sample, 1234)).toBe(4900);
+		expect(estimateForumWords([], 1234)).toBeNull();
+	});
+
+	test("compares to the Bee Movie script", () => {
+		expect(beeMovieComparison(3800)).toBe(
+			"That's 40% of the Bee Movie script.",
+		);
+		expect(beeMovieComparison(9400)).toBe(
+			"That's about the whole Bee Movie script.",
+		);
+		expect(beeMovieComparison(12_000)).toBe(
+			"That's the Bee Movie script 1.3 times over.",
+		);
 	});
 });

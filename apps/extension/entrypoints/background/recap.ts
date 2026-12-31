@@ -24,9 +24,11 @@ import {
 	RECAP_FIRST_YEAR,
 	type Recap,
 	type RecapEventConfig,
+	recapLastDay,
 	recapSnapshot,
 	reelSlideIds,
 } from "@/utils/recap";
+import { RECAP_GIFT_EVENTS } from "@/utils/recapGifts";
 import { pullKVCache } from "@/utils/utilities";
 import {
 	fetchConfig,
@@ -38,7 +40,9 @@ import {
 import { fetchOwnedAssetMap } from "./users";
 
 const MAX_FEED_PAGES = 10;
-const MAX_WORLDS = 40;
+const MAX_FORUM_SAMPLE_PAGES = 8;
+const FORUM_PAGE_SIZE = 30;
+const MAX_WORLDS = 55;
 const MAX_SESSION_PAGES = 20;
 const SESSION_PAGE_SIZE = 25;
 const WORLD_CONCURRENCY = 6;
@@ -89,7 +93,7 @@ async function fetchWorldSessions(
 
 async function fetchPeakPlayers(placeId: number, year: number) {
 	const result = await safeFetch(
-		`${endpoints.polytrack}api/charts/world/${placeId}/ingame?start=${year}-01-01T00:00:00.000Z&stop=${year}-12-31T23:59:59.999Z&window=7d`,
+		`${endpoints.polytrack}api/charts/world/${placeId}/ingame?start=${year}-01-01T00:00:00.000Z&stop=${recapLastDay(year)}T23:59:59.999Z&window=7d`,
 		PolyTrack.WorldIngameChartApiSchema,
 	);
 	const peak = Math.max(0, ...result.max.map((point) => point._value));
@@ -201,7 +205,13 @@ async function fetchTopThread(userId: number, year: number, sort: string) {
 		`${endpoints.polytrack}api/forums?${query.toString()}`,
 		PolyTrack.ForumSearchApiSchema,
 	);
-	return result.entries.find((entry) => entry.kind === "thread") ?? null;
+	return (
+		result.entries.find(
+			(entry) =>
+				entry.kind === "thread" &&
+				entry.postedAt.slice(0, 10) <= recapLastDay(year),
+		) ?? null
+	);
 }
 
 async function fetchFeedPosts(userId: number, year: number) {
@@ -224,6 +234,33 @@ async function fetchFeedPosts(userId: number, year: number) {
 		page = result.nextPage;
 	}
 	return entries;
+}
+
+async function fetchForumSample(
+	userId: number,
+	year: number,
+	totalPosts: number,
+) {
+	const pages = Math.ceil(totalPosts / FORUM_PAGE_SIZE);
+	const count = Math.min(MAX_FORUM_SAMPLE_PAGES, pages);
+	const results = await Promise.all(
+		Array.from({ length: count }, (_, index) => {
+			const query = new URLSearchParams({
+				page: String(1 + Math.floor((index * pages) / count)),
+				sort: "newest",
+				authorIds: String(userId),
+				postedAfter: `${year}-01-01`,
+				postedBefore: `${year}-12-31`,
+			});
+			return optional(
+				safeFetch(
+					`${endpoints.polytrack}api/forums?${query.toString()}`,
+					PolyTrack.ForumSearchApiSchema,
+				),
+			);
+		}),
+	);
+	return results.flatMap((result) => result?.entries ?? []);
 }
 
 onMessage(
@@ -252,6 +289,12 @@ onMessage(
 					const worldIds = [
 						...new Set([
 							...eventConfigs.map((event) => event.placeId),
+							...eventConfigs.flatMap(
+								(event) =>
+									RECAP_GIFT_EVENTS[event.slug]?.doors.map(
+										(door) => door.placeId,
+									) ?? [],
+							),
 							...placeIds,
 						]),
 					].slice(0, MAX_WORLDS);
@@ -290,17 +333,17 @@ onMessage(
 							...author,
 						}),
 						optional(
-							fetchStats("forums", year, { window: "7d", groupBy: "none" }),
+							fetchStats("forums", year, { window: "24h", groupBy: "none" }),
 						),
 						optional(
-							fetchStats("feed", year, { window: "7d", groupBy: "none" }),
+							fetchStats("feed", year, { window: "24h", groupBy: "none" }),
 						),
 						optional(fetchTopThread(userId, year, "mostReplies")),
 						optional(fetchTopThread(userId, year, "mostViews")),
 						optional(fetchFeedPosts(userId, year)),
 						optional(
 							safeFetch(
-								`${endpoints.polytrack}api/charts/user/${userId}/range?metric=allranks&start=${year}-01-01T00:00:00.000Z&stop=${year}-12-31T23:59:59.999Z&window=7d`,
+								`${endpoints.polytrack}api/charts/user/${userId}/range?metric=allranks&start=${year}-01-01T00:00:00.000Z&stop=${recapLastDay(year)}T23:59:59.999Z&window=7d`,
 								PolyTrack.UserChartsApiSchema,
 							),
 						),
@@ -319,7 +362,9 @@ onMessage(
 						optional(fetchEventItems(eventConfigs)),
 						Promise.all(
 							eventConfigs.map((event) =>
-								optional(fetchPeakPlayers(event.placeId, year)),
+								event.slug in RECAP_GIFT_EVENTS
+									? null
+									: optional(fetchPeakPlayers(event.placeId, year)),
 							),
 						),
 						eventConfigs.length > 0
@@ -345,6 +390,17 @@ onMessage(
 								)
 							: null,
 					]);
+
+					const forumSample = await fetchForumSample(
+						userId,
+						year,
+						forumByCategory.series.reduce(
+							(sum, series) =>
+								sum +
+								series.points.reduce((total, point) => total + point._value, 0),
+							0,
+						),
+					);
 
 					const ownedAssetIds = eventItems?.size
 						? await optional(
@@ -392,6 +448,7 @@ onMessage(
 						topThread,
 						mostViewedThread,
 						feedPosts: feedPosts ?? [],
+						forumSample,
 						ranks,
 						profile,
 						worldSessions,

@@ -129,7 +129,7 @@ const SEASONAL_EFFECT_GROUPS: SeasonalEffectGroup[] = [
 	},
 	{
 		label: "New Year's Eve",
-		flag: "features.customProfileThemes.newYearsEffects",
+		flag: "features.customProfileThemes.newYearsEffects123126",
 		ambient: NEW_YEARS_AMBIENT_TYPES,
 		clicks: NEW_YEARS_POINTER_CLICKS,
 		trails: NEW_YEARS_POINTER_TRAILS,
@@ -1415,6 +1415,8 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 				publishedBadge.className = "badge mb-2 w-100 bg-info text-dark";
 				autoUpdateRow.style.display = "";
 				autoUpdateCheck.checked = !!savedTheme.autoUpdate;
+			} else if (import.meta.env.LITE) {
+				publishedBadge.style.display = "none";
 			} else {
 				publishedBadge.textContent = savedTheme.publishedSlug
 					? "Published"
@@ -1679,7 +1681,7 @@ async function doOpenThemeEditorSidebar(): Promise<void> {
 				updateBtn.addEventListener("click", () =>
 					attemptPublish(savedTheme, "update", updateBtn),
 				);
-			} else if (!savedTheme.importedSlug) {
+			} else if (!savedTheme.importedSlug && !import.meta.env.LITE) {
 				const publishBtn = document.createElement("button");
 				publishBtn.className = "btn btn-sm btn-outline-secondary flex-fill";
 				publishBtn.innerHTML = '<i class="fas fa-upload me-1"></i>Publish';

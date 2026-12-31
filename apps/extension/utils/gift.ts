@@ -17,7 +17,7 @@
 import { Gifts } from "@kiln/schemas";
 import { escapeHtml } from "@/utils/escapeHtml";
 import { sendMessage } from "@/utils/messaging";
-import { _giftSeen, apiSessions } from "@/utils/storage";
+import { _giftAccess, _giftCardDismissed, apiSessions } from "@/utils/storage";
 import {
 	getConfig,
 	getFlag,
@@ -324,7 +324,9 @@ function drawColumn(draw: Gifts.Status["draw"], index: number) {
 			: draw.entered
 				? `${amount}<p class="alert alert-success fw-bold">You're entered!</p>
 					<p class="mb-0">I'll draw one winner at random on or after ${day(Gifts.DRAWS_AT)}. If it's you, you'll get a Kiln notification with your gift. There's nothing else to do.</p>`
-				: `${amount}<p class="mb-0">The draw is for accounts that joined Kiln by ${day(Gifts.DRAWS_AT - draw.minKilnDays * 86_400_000)}, so you're not entered this time.</p>`;
+				: Date.now() >= Gifts.DRAWS_AT
+					? `${amount}<p class="mb-0">Entries closed on ${day(Gifts.DRAWS_AT)}, so you're not entered.</p>`
+					: `${amount}<p class="mb-0">The draw is for accounts that joined Kiln by ${day(Gifts.DRAWS_AT - draw.minKilnDays * 86_400_000)}, so you're not entered this time.</p>`;
 	const element = column(
 		title,
 		color,
@@ -345,8 +347,6 @@ const bricksLeft = (status: Gifts.Status) =>
 		),
 	);
 
-const isClosed = () => Date.now() >= Gifts.ENDS_AT;
-
 function wonGifts(status: Gifts.Status | null): GiftKey[] {
 	if (!status) return ["poses"];
 	const gifts: GiftKey[] = ["poses"];
@@ -354,8 +354,6 @@ function wonGifts(status: Gifts.Status | null): GiftKey[] {
 		gifts.push("draw");
 	const sent = (kind: Gifts.Kind) =>
 		status.uploads.some((upload) => upload.kind === kind);
-	if (isClosed())
-		return [...gifts, ...(["audio", "mesh"] as const).filter(sent)];
 	if (!status.eligible && status.uploads.length === 0) return gifts;
 	if (bricksLeft(status) > 0 || sent("audio")) gifts.push("audio");
 	return [...gifts, "mesh"];
@@ -401,18 +399,14 @@ function fillUploads(
 		? bricksLeft(status)
 		: Math.max(0, status.meshes.total - status.meshes.used);
 	const uploads = status.uploads.filter((upload) => upload.kind === kind);
-	const closed = isClosed();
-	const notice = closed
-		? '<p class="alert alert-secondary small">Uploads are closed. Your links are below.</p>'
-		: audio && status.audioLocked
+	const notice =
+		audio && status.audioLocked
 			? '<p class="alert alert-warning small">Audio uploads are locked: this year\'s audio budget is used up.</p>'
 			: !status.eligible
 				? '<p class="alert alert-warning small">You can\'t send anything new right now.</p>'
 				: "";
 
-	const allowance = closed
-		? ""
-		: `<div class="text-center mb-3">
+	const allowance = `<div class="text-center mb-3">
 			<div class="display-4 fw-bold">${left}</div>
 			<div class="text-muted">${audio ? "bricks of audio uploads, for free" : "free mesh uploads"}</div>
 		</div>`;
@@ -820,7 +814,7 @@ async function openGift(
 	}
 	if (status && !gifts.includes("draw") && !status.draw.excluded)
 		columns.appendChild(drawColumn(status.draw, 1));
-	if (status && !gifts.includes("mesh") && !isClosed())
+	if (status && !gifts.includes("mesh"))
 		columns.appendChild(lockedColumn(status));
 	if (!result.ok && result.code !== "NO_SESSION")
 		columns.insertAdjacentHTML(
@@ -854,6 +848,26 @@ async function giftEnabled() {
 	return getFlag(config.flags, "features.gifts.enabled", false);
 }
 
+async function hasGiftAccess(userId: number) {
+	if (Date.now() >= Gifts.EXPIRES_AT) return false;
+	if (Date.now() < Gifts.ENDS_AT) return true;
+	const known = await _giftAccess.getValue();
+	if (userId in known) return known[userId];
+	const result = await sendMessage("getGiftAccess", userId);
+	if (!result.ok) return false;
+	await _giftAccess.setValue({ ...known, [userId]: result.data });
+	return result.data;
+}
+
+export async function giftsAvailable(userId: number) {
+	if (Date.now() < Gifts.REVEALS_AT || !(await giftEnabled())) return false;
+	return hasGiftAccess(userId);
+}
+
+export async function openGifts(userId: number, showDisclosures: boolean) {
+	await openGift(liveApi(userId), showDisclosures, false);
+}
+
 function onReveal(run: () => void) {
 	if (Date.now() >= Gifts.REVEALS_AT) return run();
 	const timer = setInterval(() => {
@@ -861,28 +875,6 @@ function onReveal(run: () => void) {
 		clearInterval(timer);
 		run();
 	}, 1000);
-}
-
-function whenVisible(run: () => void) {
-	if (!document.hidden) return run();
-	document.addEventListener("visibilitychange", () => whenVisible(run), {
-		once: true,
-	});
-}
-
-export function giftPopup(showDisclosures: boolean) {
-	if (Date.now() >= Gifts.ENDS_AT) return;
-	onReveal(() =>
-		whenVisible(async () => {
-			if (!(await giftEnabled())) return;
-			const user = await getUserDetails();
-			if (!user) return;
-			const seen = await _giftSeen.getValue();
-			if (seen.includes(user.userId)) return;
-			await _giftSeen.setValue([...seen, user.userId]);
-			await openGift(liveApi(user.userId), showDisclosures);
-		}),
-	);
 }
 
 function winWidget(code: string, showDisclosures: boolean) {
@@ -908,6 +900,7 @@ function mountWidget(
 	column: HTMLElement,
 	api: GiftApi,
 	showDisclosures: boolean,
+	onDismiss: () => void,
 ) {
 	injectStyles();
 	const widget = document.createElement("div");
@@ -918,15 +911,22 @@ function mountWidget(
 					<div class="kiln-gift-art">${presentHtml("red")}</div>
 					<div class="flex-grow-1">
 						<h4 class="fw-bold mb-1">A Gift from Index${kilnDisclosureBadgeHtml(showDisclosures)}</h4>
-						<p class="text-muted mb-2">${isClosed() ? "Uploads are closed. Your links and the draw result are still here." : "Your present is here, as a thank-you for using Kiln."}</p>
-						<button type="button" class="btn btn-danger fw-bold stretched-link"><i class="fas fa-gift me-2"></i>Open</button>
+						<p class="text-muted mb-2">Your present is here, as a thank-you for using Kiln.</p>
+						<button type="button" class="btn btn-danger fw-bold stretched-link" data-kiln="gift-open"><i class="fas fa-gift me-2"></i>Open</button>
 					</div>
+					<button type="button" class="btn-close position-absolute top-0 end-0 m-2 z-2" data-kiln="gift-dismiss" aria-label="Dismiss"></button>
 				</div>
 			</div>
 		`;
 	widget
-		.querySelector("button")!
+		.querySelector('[data-kiln="gift-open"]')!
 		.addEventListener("click", () => openGift(api, showDisclosures, false));
+	widget
+		.querySelector('[data-kiln="gift-dismiss"]')!
+		.addEventListener("click", () => {
+			widget.remove();
+			onDismiss();
+		});
 	placeWidget(column, widget);
 	return widget;
 }
@@ -955,7 +955,7 @@ export async function canDemoGift() {
 async function prizeDemo(column: HTMLElement, showDisclosures: boolean) {
 	window.history.replaceState(null, "", window.location.pathname);
 	const api = demoApi("winner");
-	const widget = mountWidget(column, api, showDisclosures);
+	const widget = mountWidget(column, api, showDisclosures, () => {});
 	const code = await showPrize(widget, api, showDisclosures);
 	if (!code) return;
 	injectNotification({
@@ -978,14 +978,24 @@ export async function giftWidget(showDisclosures: boolean) {
 	)
 		return prizeDemo(column, showDisclosures);
 
-	if (Date.now() >= Gifts.WIDGET_ENDS_AT) return;
+	if (Date.now() >= Gifts.EXPIRES_AT) return;
 	onReveal(async () => {
 		if (!(await giftEnabled())) return;
 		const user = await getUserDetails();
-		if (!user) return;
+		if (!user || !(await hasGiftAccess(user.userId))) return;
 		const api = liveApi(user.userId);
-		const widget = mountWidget(column, api, showDisclosures);
+		const dismissed = await _giftCardDismissed.getValue();
+		const hidden = dismissed.includes(user.userId);
+		const widget = mountWidget(column, api, showDisclosures, async () => {
+			await _giftCardDismissed.setValue([
+				...(await _giftCardDismissed.getValue()),
+				user.userId,
+			]);
+			await sendMessage("showGiftDismissedAlert");
+		});
+		widget.classList.toggle("d-none", hidden);
 		if (Date.now() >= Gifts.DRAWS_AT)
 			await showPrize(widget, api, showDisclosures);
+		if (hidden) widget.remove();
 	});
 }

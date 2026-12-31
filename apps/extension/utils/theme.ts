@@ -514,7 +514,12 @@ export function applyKilnTheme(
 		} else {
 			bgImage = imgUrl;
 		}
-		bgStyle.textContent = `body { background-image: ${bgImage} !important; background-size: cover !important; background-attachment: fixed !important; background-position: center !important; background-repeat: no-repeat !important; }`;
+		bgStyle.textContent = `body { background-image: ${bgImage} !important; background-size: cover !important; background-attachment: fixed !important; background-position: center !important; background-repeat: no-repeat !important; }
+			@supports (-webkit-touch-callout: none) {
+				html { background-color: var(--bs-body-bg) !important; }
+				body { background: transparent !important; }
+				html::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; background: ${bgImage} center / cover no-repeat; }
+			}`;
 		themeHead().appendChild(bgStyle);
 	}
 

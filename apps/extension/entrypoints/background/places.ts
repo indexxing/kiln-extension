@@ -19,6 +19,7 @@ import type { Runtime } from "webextension-polyfill";
 import z from "zod";
 import { endpoints } from "@/utils/endpoints";
 import { onMessage, sendMessage } from "@/utils/messaging";
+import { showRandomPlaceCard } from "@/utils/pageDialogs";
 import { logRequest } from "@/utils/requestLog";
 import metadata from "@/utils/static/metadata.json";
 import { _reviewUpvoteThreshold } from "@/utils/storage";
@@ -637,49 +638,7 @@ onMessage("rollRandomPlace", ({ sender }) =>
 			target: { tabId },
 			world: "MAIN",
 			args: [place],
-			func: async (place: Polytoria.PlaceApi) => {
-				const card = document.createElement("a");
-
-				card.href = `/places/${place.id}`;
-				card.style.textDecoration = "none";
-				card.style.color = "inherit";
-				card.style.display = "block";
-
-				card.classList.add("mcard", "card", "place-card", "mx-auto");
-				card.style.textAlign = "left";
-				card.innerHTML = `
-					<div class="card-body">
-						<img src="${place.thumbnail}" class="place-card-image">
-						<div class="flex-grow-1 mx-2 mx-lg-1">
-							<div class="mt-2 mb-1 place-card-title"></div>
-							<div class="place-card-details">
-								<span class="text-muted mx-e">
-									<i class="fas fa-user"></i>
-									<span class="place-playing"></span>
-								</span>
-								<span class="mx-1">
-									<i class="fas fa-thumbs-up"></i>
-									<span class="place-rating"></span>
-								</span>
-							</div>
-						</div>
-					</div>
-				`;
-
-				card.querySelector(".place-card-title")!.textContent = place.name;
-				card.querySelector(".place-playing")!.textContent = String(
-					place.playing,
-				);
-				card.querySelector(".place-rating")!.textContent = String(
-					place.rating.percent,
-				);
-
-				//@ts-expect-error
-				window.Swal.fire({
-					title: "The random place is...",
-					html: card,
-				});
-			},
+			func: showRandomPlaceCard,
 		});
 	}),
 );

@@ -15,23 +15,130 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { Polytoria } from "@kiln/schemas";
+import { escapeHtml } from "@/utils/escapeHtml";
+import { getUserDetails, kilnDisclosureBadgeHtml } from "@/utils/utilities";
 
 const ITEMS_PER_PAGE = 28;
 
 type CollectibleItem = Polytoria.InventoryApi["inventory"][number];
-type CollectibleWithCopies = CollectibleItem & {
-	copies: number;
-	serials: number[];
-};
+export function collectiblesTab(userId: number, showDisclosures: boolean) {
+	const nav = document.getElementsByClassName("nav-pills")[0];
+	const parts = window.location.pathname.split("/");
+	const collectiblesPath = `/${parts[1]}/${parts[2]}/inventory/collectibles/`;
+	const isCollectiblesPath = () =>
+		window.location.pathname.split("/")[4] === "collectibles";
 
-export async function collectibleInventoryCategory(userId: number) {
+	const tab = document.createElement("li");
+	tab.classList.add("nav-item");
+	tab.innerHTML = `
+	<a href="${collectiblesPath}" class="nav-link">
+		<i class="fa-regular fa-sparkles me-1"></i>
+		<span class="pilltitle">Collectibles</span>${kilnDisclosureBadgeHtml(showDisclosures)}
+	</a>
+	`;
+	nav.appendChild(tab);
+
+	const link = tab.querySelector("a")!;
+	let nativeActive: Element | null = null;
+	let view: ReturnType<typeof createCollectiblesView> | null = null;
+
+	const setActive = (active: boolean) => {
+		if (active) {
+			const current = nav.querySelector(".nav-link.active");
+			if (current && current !== link) {
+				nativeActive = current;
+				current.classList.remove("active");
+			}
+		} else {
+			nativeActive?.classList.add("active");
+		}
+		link.classList.toggle("active", active);
+	};
+
+	const show = () => {
+		setActive(true);
+		view ??= createCollectiblesView(userId);
+		view.toggle(true);
+	};
+
+	link.addEventListener("click", (e) => {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+			return;
+		}
+		e.preventDefault();
+		if (isCollectiblesPath()) return;
+		history.pushState(null, "", collectiblesPath);
+		show();
+	});
+
+	window.addEventListener("popstate", () => {
+		if (isCollectiblesPath()) {
+			show();
+		} else if (view) {
+			setActive(false);
+			view.toggle(false);
+		}
+	});
+
+	if (isCollectiblesPath()) show();
+}
+
+function createCollectiblesView(userId: number) {
 	const pageCache = new Map<number, CollectibleItem[]>();
 	let totalPages = 0;
 	let requestId = 0;
 
-	const grid = document.getElementsByClassName("itemgrid")[0];
-	grid.innerHTML = "";
-	document.getElementsByClassName("pagination")[0]?.remove();
+	const nativeGrid = document.getElementsByClassName("itemgrid")[0];
+	const nativePagination = document
+		.querySelector(".pagination")
+		?.closest("nav");
+
+	const container = document.createElement("div");
+	const grid = document.createElement("div");
+	grid.className = nativeGrid.className;
+	container.appendChild(grid);
+	nativeGrid.parentElement!.appendChild(container);
+
+	const showMessage = (message: string) => {
+		grid.innerHTML = `<p class="text-muted text-center w-100 mt-4">${message}</p>`;
+	};
+
+	const showSpinner = () => {
+		grid.innerHTML = `
+		<div class="text-center w-100 p-4">
+			<div class="spinner-border text-muted" role="status">
+				<span class="visually-hidden">Loading...</span>
+			</div>
+		</div>
+		`;
+	};
+
+	const loadOwnTradeInventory = async () => {
+		const result = await sendMessage("getOwnTradeInventory", userId);
+		if (!result.ok) return false;
+
+		const items = result.data.map((item) => ({
+			id: item.id,
+			serial: item.serial,
+			purchasedAt: "",
+			asset: {
+				id: item.asset.id,
+				type: "",
+				name: item.asset.name,
+				thumbnail: item.asset.thumbnailUrl,
+				isLimited: true,
+			},
+		}));
+
+		totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
+		for (let page = 1; page <= Math.max(totalPages, 1); page++) {
+			pageCache.set(
+				page,
+				items.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE),
+			);
+		}
+		return true;
+	};
 
 	const fetchPage = async (page: number): Promise<CollectibleItem[] | null> => {
 		if (pageCache.has(page)) return pageCache.get(page)!;
@@ -41,48 +148,21 @@ export async function collectibleInventoryCategory(userId: number) {
 			page,
 			collectiblesOnly: true,
 		});
-		if (!result.ok) return null;
+		if (!result.ok) {
+			if (!result.message.includes("403")) {
+				showMessage("Couldn't load collectibles.");
+				return null;
+			}
+			const self = await getUserDetails();
+			if (Number(self?.userId) === userId && (await loadOwnTradeInventory())) {
+				return pageCache.get(page) ?? pageCache.get(1)!;
+			}
+			showMessage("This user's inventory is private.");
+			return null;
+		}
 		if (totalPages === 0) totalPages = result.data.pages;
 		pageCache.set(page, result.data.inventory);
 		return result.data.inventory;
-	};
-
-	const updateHoardedCard = (items: CollectibleItem[]) => {
-		const multiples: CollectibleWithCopies[] = [];
-		for (const item of items) {
-			const idx = multiples.findIndex((x) => x.asset.id === item.asset.id);
-			if (idx !== -1) {
-				multiples[idx].copies++;
-				multiples[idx].serials.push(item.serial!);
-			} else {
-				multiples.push({
-					...item,
-					copies: 1,
-					serials: [item.serial!],
-				});
-			}
-		}
-
-		const hoarded = multiples
-			.filter((x) => x.copies > 1)
-			.sort((a, b) => b.copies - a.copies);
-		const hoardedItemsCard = document.getElementById("p+hoarded_card")!;
-		hoardedItemsCard.style.cssText = "max-height: 300px; overflow-y: auto;";
-		hoardedItemsCard.innerHTML = "";
-		for (const item of hoarded) {
-			const el = document.createElement("div");
-			el.classList = "mb-1 mb-2";
-			el.innerHTML = `
-			<a href="/store/${item.asset.id}" style="font-size: 0.8rem; color: #454545 !important;">
-				<b>${item.asset.name}</b>
-			</a>
-			<br>
-			<span>
-				${item.copies} copies <i class="fa-solid fa-circle-info" data-bs-toggle="tooltip" data-bs-title="#${item.serials.sort((a, b) => a - b).join(", #")}"></i>
-			</span>
-			`;
-			hoardedItemsCard.appendChild(el);
-		}
 	};
 
 	const renderPagination = (currentPage: number) => {
@@ -168,6 +248,10 @@ export async function collectibleInventoryCategory(userId: number) {
 
 	const renderItems = (items: CollectibleItem[]) => {
 		grid.innerHTML = "";
+		if (items.length === 0) {
+			showMessage("No collectibles.");
+			return;
+		}
 
 		const order = new Map<number, number>();
 		const sorted = items.slice().sort((a, b) => {
@@ -186,7 +270,7 @@ export async function collectibleInventoryCategory(userId: number) {
 				<div class="card mb-2">
 					<div class="ribbon ribbon-limited ribbon-top-right"><span>Limited</span></div>
 					<div class="card-body">
-						<img src="${item.asset.thumbnail}" class="img-fluid rounded">
+						<img src="${escapeHtml(item.asset.thumbnail)}" class="img-fluid rounded">
 						<span class="badge bg-dark" style="
 							font-weight: lighter;
 							position: absolute;
@@ -197,7 +281,7 @@ export async function collectibleInventoryCategory(userId: number) {
 					</div>
 				</div>
 				<h6 class="text-truncate mb-0">
-					${item.asset.name}
+					${escapeHtml(item.asset.name)}
 				</h6>
 			</a>
 			<small class="text-muted d-block mb-1">
@@ -210,27 +294,46 @@ export async function collectibleInventoryCategory(userId: number) {
 
 	const goToPage = async (page: number) => {
 		const id = ++requestId;
+		if (!pageCache.has(page)) showSpinner();
 		const items = await fetchPage(page);
-		if (id !== requestId) return;
-		if (!items) return;
+		if (id !== requestId) return false;
+		if (!items) return false;
 
-		history.replaceState(null, "", `${window.location.pathname}?page=${page}`);
+		if (!container.classList.contains("d-none")) {
+			history.replaceState(
+				null,
+				"",
+				`${window.location.pathname}?page=${page}`,
+			);
+		}
 		renderItems(items);
 		renderPagination(page);
 		sendMessage("registerBootstrapElements");
 		window.scrollTo({ top: 0, behavior: "smooth" });
+		return true;
 	};
 
-	const loadHoardedItems = async () => {
-		if (totalPages <= 0) return;
-		const pages = await Promise.all(
-			Array.from({ length: totalPages }, (_, i) => fetchPage(i + 1)),
-		);
-		updateHoardedCard(pages.filter((p): p is CollectibleItem[] => !!p).flat());
+	let loading: Promise<void> | null = null;
+
+	const load = async () => {
+		const urlPage =
+			Number(new URLSearchParams(window.location.search).get("page")) || 1;
+		if (!(await goToPage(urlPage))) loading = null;
 	};
 
-	const urlPage =
-		Number(new URLSearchParams(window.location.search).get("page")) || 1;
-	await goToPage(urlPage);
-	await loadHoardedItems();
+	return {
+		toggle(visible: boolean) {
+			nativeGrid.classList.toggle("d-none", visible);
+			nativePagination?.classList.toggle("d-none", visible);
+			container.classList.toggle("d-none", !visible);
+
+			const shown = visible ? container : nativeGrid;
+			shown.animate([{ opacity: 0 }, { opacity: 1 }], {
+				duration: 200,
+				easing: "ease-out",
+			});
+
+			if (visible && !loading) loading = load();
+		},
+	};
 }

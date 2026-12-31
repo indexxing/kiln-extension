@@ -156,7 +156,6 @@ export const NEW_YEARS_AMBIENT_TYPES: typeof AMBIENT_TYPES = [
 	{ key: "champagne", label: "Champagne Bubbles", color: "#f7d774" },
 	{ key: "confetti", label: "Confetti & Streamers", color: "#f5c542" },
 	{ key: "discoball", label: "Disco Ball", color: "#c9d1dc" },
-	{ key: "balldrop", label: "Ball Drop Countdown", color: "#9fd8ff" },
 ];
 
 export const NEW_YEARS_POINTER_CLICKS: {

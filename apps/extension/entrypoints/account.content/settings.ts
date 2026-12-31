@@ -18,10 +18,13 @@ import errorIcon from "@/assets/error.svg";
 import data from "@/public/preferences.json";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
+import { featureFlag } from "@/utils/featureFlags";
 import {
 	canDemoGift,
 	type GiftDemo,
+	giftsAvailable,
 	openGiftDemo,
+	openGifts,
 	PRIZE_DEMO_URL,
 } from "@/utils/gift";
 import { sendMessage } from "@/utils/messaging";
@@ -1338,10 +1341,24 @@ async function initSyncTab() {
 
 	const addonReleased = getFlag(config.flags, "general.addon.released");
 
+	const giftCard =
+		user && (await giftsAvailable(user.userId))
+			? `
+		<div class="card mt-2">
+			<div class="card-body d-flex align-items-center justify-content-between gap-3">
+				<div>
+					<div class="fw-semibold small">A Gift from Index</div>
+					<div class="text-muted" style="font-size:0.75rem;">Open your holiday gifts.</div>
+				</div>
+				<button type="button" id="kiln-open-gifts-btn" class="btn btn-danger btn-sm flex-shrink-0">Open</button>
+			</div>
+		</div>`
+			: "";
+
 	const linkedFeatures = (data.preferences as SettingData[]).filter(
 		(s) =>
 			!s.hide &&
-			config.flags[`features.${s.id}.hide`] !== true &&
+			config.flags[featureFlag(s.id, "hide")] !== true &&
 			s.requiresSync &&
 			(addonReleased || !s.requiresAddon),
 	);
@@ -1452,10 +1469,11 @@ async function initSyncTab() {
 				: ""
 		}
 		${sectionClose}
+		${isLinked || giftCard ? sectionOpen("kiln-sync-extras", "Extras") : ""}
+		${giftCard}
 		${
 			isLinked
 				? `
-		${sectionOpen("kiln-sync-extras", "Extras")}
 		${
 			addonReleased
 				? `
@@ -1509,10 +1527,10 @@ async function initSyncTab() {
 				</div>
 			</div>
 		</div>
-		${sectionClose}
 		`
 				: ""
 		}
+		${isLinked || giftCard ? sectionClose : ""}
 		<div class="text-muted text-center mt-3" style="font-size:0.75rem;">
 			By ${isLinked ? "using" : "linking"} your account with Kiln, you agree to the
 			<a href="https://kiln.indexx.dev/terms" target="_blank" class="text-muted">Terms of Service</a>
@@ -1534,6 +1552,12 @@ async function initSyncTab() {
 			header.style.borderBottom = collapsed ? "" : "none";
 		});
 	}
+
+	document
+		.getElementById("kiln-open-gifts-btn")
+		?.addEventListener("click", async () =>
+			openGifts(user!.userId, await _showKilnDisclosures.getValue()),
+		);
 
 	document
 		.getElementById("kiln-export-data-btn")

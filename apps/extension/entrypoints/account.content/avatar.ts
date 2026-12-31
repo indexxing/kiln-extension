@@ -1239,7 +1239,7 @@ export function avatarSandbox(
 					avatar.items.push(item.id);
 				} else if (item.type === "clothing") {
 					avatar.clothing ??= [];
-					avatar.clothing.push(item.id);
+					avatar.clothing.unshift(item.id);
 				} else {
 					(avatar as Record<string, unknown>)[item.type] = item.id;
 				}

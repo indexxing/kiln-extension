@@ -1847,7 +1847,8 @@ export async function avatarMeshDownloader(userId: number) {
 			face: assets.find((a) => a.type === "face")?.path,
 			clothing: assets
 				.filter((a) => a.type === "clothing" && a.path.endsWith(".png"))
-				.map((a) => a.path),
+				.map((a) => a.path)
+				.reverse(),
 			body: assets.find((a) => a.type === "body")?.path,
 			tool: assets.find((a) => a.type === "tool")?.path,
 			items: assets.filter((a) => a.type === "hat").map((a) => a.path),
@@ -2257,7 +2258,7 @@ export async function customProfileThemes(
 	const viewOthers = prefs.viewOthers !== false;
 	const targetPrefs = preferencesForTarget(prefs, isOwnProfile);
 
-	if (isOwnProfile) {
+	if (isOwnProfile && !import.meta.env.LITE) {
 		const restore = async () => {
 			profileThemeEditorOpen = false;
 			const fresh = await fetchProfileTheme(targetUserId);

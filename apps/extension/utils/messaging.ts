@@ -131,6 +131,9 @@ export interface ProtocolMap {
 		page?: number;
 		collectiblesOnly?: boolean;
 	}): Promise<Result<Polytoria.InventoryApi>>;
+	getOwnTradeInventory(
+		userId: number,
+	): Promise<Result<Polytoria.TradeInventoryApi>>;
 	getOwnedAssetMap(
 		userId: number,
 	): Promise<Result<Record<number, { isLimited: boolean; serials: number[] }>>>;
@@ -725,6 +728,8 @@ export interface ProtocolMap {
 
 	getUsersPronouns(userIds: number[]): Promise<Result<Record<string, string>>>;
 
+	getGiftAccess(userId: number): Promise<Result<boolean>>;
+	showGiftDismissedAlert(): Promise<Result<boolean>>;
 	showSecurityKeyRenamePrompt(data: {
 		currentName: string;
 	}): Promise<Result<string | null>>;

@@ -16,6 +16,7 @@
 
 import { Gifts } from "@kiln/schemas";
 import { escapeHtml } from "@/utils/escapeHtml";
+import { featureFlag } from "@/utils/featureFlags";
 import type { FeatureId } from "@/utils/featureIds.generated";
 import { playMessageSound } from "@/utils/messageSound";
 import { parsePolytoriaAudioId } from "@/utils/profileThemeExtras";
@@ -99,7 +100,7 @@ export function isSettingAvailable(
 		setting.tags.includes("misc") ||
 		setting.hide ||
 		(setting.id === "avatarPoses" && !Gifts.posesRevealed()) ||
-		flags[`features.${setting.id}.hide`] === true ||
+		flags[featureFlag(setting.id, "hide")] === true ||
 		(setting.desktopOnly && isMobileDevice()) ||
 		(setting.requiresAddon &&
 			!getFlag(flags as Record<string, any>, "general.addon.released"))
@@ -206,7 +207,7 @@ export function createSettingRow(
 	{ values, flags, themeSettings }: RowContext,
 ): HTMLElement {
 	const state = values.enabled.includes(setting.id);
-	const remotelyDisabled = flags[`features.${setting.id}.enabled`] === false;
+	const remotelyDisabled = flags[featureFlag(setting.id, "enabled")] === false;
 	const chromeOnlyUnavailable = setting.chromeOnly && !isChrome();
 
 	const tagBadges = setting.tags

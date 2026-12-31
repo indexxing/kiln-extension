@@ -17,6 +17,7 @@
 import type { PublicPath } from "wxt/browser";
 import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
 import {
+	beeMovieComparison,
 	displayedEras,
 	eventParticipated,
 	formatDay,
@@ -40,6 +41,7 @@ import {
 	INSIGHT_BACKGROUNDS,
 	RECAP_BACKGROUNDS,
 } from "@/utils/recapBackgrounds";
+import { RECAP_PRIZE_SOURCES } from "@/utils/recapPrizes";
 import {
 	RECAP_EVENT_ART,
 	recapCountUp,
@@ -67,12 +69,13 @@ export type RecapReelOptions = {
 	onShare: () => void;
 	onSaveImage: (button: HTMLButtonElement) => void;
 	copyText: string;
+	hiddenSlides?: string[];
 };
 
 const DEFAULT_DURATION = 6500;
 
 function anim(
-	kind: "rise" | "pop" | "zoom" | "fade" | "spin",
+	kind: "rise" | "pop" | "zoom" | "fade" | "spin" | "drop" | "stamp",
 	delay: number,
 	inner: string,
 	classes = "",
@@ -356,7 +359,7 @@ function blocksSlide(summary: Recap): Slide {
 		duration: 8000,
 		html: `
 			<div class="text-center">
-				${anim("rise", 100, "Your year, block by block", "fs-4 mb-3")}
+				${anim("rise", 100, "Here's when you were around", "fs-4 mb-3")}
 				<div class="kiln-recap-year">${cells}</div>
 				<div class="kiln-recap-legend">
 					<span><i class="is-play"></i>Played</span>
@@ -370,6 +373,8 @@ function blocksSlide(summary: Recap): Slide {
 		`,
 	};
 }
+
+const MIN_SHOWN_WORDS = 500;
 
 function voiceSlide(summary: Recap): Slide {
 	const { forum, feed, totalPosts, topFeedPost, topThread } = summary;
@@ -390,7 +395,7 @@ function voiceSlide(summary: Recap): Slide {
 		id: "voice",
 		background: { url: RECAP_BACKGROUNDS.beachPier },
 		color: "#1e3a8a",
-		duration: 7500,
+		duration: forum.words && forum.words >= MIN_SHOWN_WORDS ? 9500 : 7500,
 		html: `
 			${particles("fa-comment", 12, true)}
 			<div class="text-center">
@@ -407,7 +412,18 @@ function voiceSlide(summary: Recap): Slide {
 					</div>`,
 				)}
 				${category ? anim("pop", 2100, `Mostly in <b>${escapeHtml(category.label)}</b>`, "fs-5 mt-3") : ""}
-				${quote ? anim("pop", 2700, quote, "mt-4") : ""}
+				${
+					forum.words && forum.words >= MIN_SHOWN_WORDS
+						? anim(
+								"rise",
+								2700,
+								`<div class="fs-4 fw-bold">About ${forum.words.toLocaleString("en-US")} words on the forums</div>
+								<div class="fs-5">${escapeHtml(beeMovieComparison(forum.words))}</div>`,
+								"mt-3",
+							)
+						: ""
+				}
+				${quote ? anim("pop", 3500, quote, "mt-4") : ""}
 			</div>
 		`,
 	};
@@ -523,10 +539,6 @@ function eventSlide(event: RecapEvent): Slide {
 	};
 }
 
-const EVENT_NOTES: Record<string, string> = {
-	treasure25: "Ran from 2025 into 2026",
-};
-
 function eventStats(event: RecapEvent): string {
 	const stats = [
 		event.playtimeMs > 0 ? ["Played", formatDuration(event.playtimeMs)] : null,
@@ -554,7 +566,7 @@ function lootTiles(event: RecapEvent, shape: string, start: number): string {
 			const inner = url
 				? `<img src="${escapeHtml(url)}" alt="">`
 				: `<i class="fas ${item.owned ? event.icon : "fa-question"}"></i>`;
-			return `<span class="${shape}${item.owned ? " is-owned" : ""}" tabindex="0" data-kiln-item="${escapeHtml(item.name)}" data-kiln-owned="${item.owned}" aria-label="${escapeHtml(item.name)}${item.owned ? ", owned" : ", not owned"}" style="--d:${start + i * 70}ms;">${inner}</span>`;
+			return `<a class="${shape}${item.owned ? " is-owned" : ""}" href="/store/${item.id}" target="_blank" rel="noopener" data-kiln-item="${escapeHtml(item.name)}" data-kiln-owned="${item.owned}" aria-label="${escapeHtml(item.name)}${item.owned ? ", owned" : ", not owned"}" style="--d:${start + i * 70}ms;">${inner}</a>`;
 		})
 		.join("");
 }
@@ -570,54 +582,72 @@ function lootCount(event: RecapEvent) {
 	};
 }
 
-const SAMHAVEN_AREAS = [
-	"Town",
-	"Neighborhood",
-	"Twilight Grove",
-	"Graveyard",
-	"Carnival",
-];
-
-function spiritMeter(event: RecapEvent): string {
+function prizeHaul(event: RecapEvent): string {
 	const loot = lootCount(event);
 	if (loot.total === 0) return "";
-	const lit = Math.max(
-		loot.owned > 0 ? 1 : 0,
-		Math.round((loot.owned / loot.total) * SAMHAVEN_AREAS.length),
-	);
-	const caption = loot.complete
-		? "Samhaven is saved"
-		: `${lit} of ${SAMHAVEN_AREAS.length} areas restored`;
-	const areas = SAMHAVEN_AREAS.map(
-		(area, i) =>
-			`<div class="kiln-recap-area${i < lit ? " is-lit" : ""}">${area}</div>`,
-	).join("");
-	return `<div class="fw-bold mb-2">${caption}</div><div class="kiln-recap-areas">${areas}</div>`;
+	const groups = RECAP_PRIZE_SOURCES.map((source) => {
+		const items = (event.items ?? []).filter(
+			(item) => item.prize?.source === source.id,
+		);
+		const owned = items.filter((item) => item.owned);
+		return {
+			...source,
+			items,
+			owned: owned.length,
+			spent: owned.reduce((sum, item) => sum + (item.prize?.cost ?? 0), 0),
+		};
+	}).filter((group) => group.items.length > 0);
+	const best = [...groups].sort(
+		(a, b) => b.owned / b.items.length - a.owned / a.items.length,
+	)[0];
+	const headline =
+		loot.complete && !event.missingPrizes
+			? "You cleared out Samhaven"
+			: best?.owned
+				? best.headline
+				: "You visited Samhaven";
+	const count = (value: number, delay: number) =>
+		`<span data-kiln-count="${value}" data-kiln-delay="${delay}">${value}</span>`;
+	const cards = groups
+		.map((group, index) => {
+			const start = 900 + index * 900;
+			const note =
+				group.spent > 0
+					? `${count(group.spent, start + 300)} ${group.label.toLowerCase()} traded`
+					: group.id === "quests"
+						? "Quest rewards"
+						: "Nothing traded";
+			return anim(
+				"pop",
+				start,
+				`<div class="d-flex justify-content-between fw-bold"><span><i class="fas ${group.icon} me-1"></i>${group.label}</span><span>${count(group.owned, start + 300)} / ${group.items.length}</span></div>
+				<div class="kiln-recap-haul-tiles">${lootTiles({ ...event, items: group.items }, "kiln-recap-loot", start + 300)}</div>
+				<small>${note}</small>`,
+				`kiln-recap-haul-group${group.id === best.id && group.owned > 0 ? " is-best" : ""}`,
+			);
+		})
+		.join("");
+	const end = 900 + groups.length * 900;
+	return `${anim("stamp", end, headline, "fs-5 fw-bold text-center mb-2")}<div class="kiln-recap-haul" style="--best:${end}ms;">${cards}</div>`;
 }
 
 function halloweenSlide(event: RecapEvent, art: string | null): Slide {
-	const loot = lootCount(event);
 	return {
 		id: `event:${event.slug}`,
 		color: "#140d14",
-		duration: 9000,
+		duration: 11000,
 		html: `
 			${art ? `<img class="kiln-recap-event-art" src="${escapeHtml(art)}" alt="">` : ""}
+			${particles("fa-candy-corn", 14)}
 			<div class="kiln-recap-event-body kiln-recap-halloween">
 				${anim(
-					"rise",
-					600,
+					"drop",
+					300,
 					`<div class="kiln-recap-panel">
 						<div class="kiln-recap-panel-head text-center text-uppercase fw-bold">${escapeHtml(event.name)}</div>
 						<div class="kiln-recap-panel-body">
-							${spiritMeter(event)}
-							${eventStats(event)}
-							${
-								loot.total > 0
-									? `<div class="d-flex justify-content-between fw-bold mb-2"><span>Prizes</span><span>${loot.owned} / ${loot.total}</span></div>
-									<div class="kiln-recap-loot-grid">${lootTiles(event, "kiln-recap-loot", 0)}</div>`
-									: ""
-							}
+							${prizeHaul(event)}
+							${anim("rise", 5000, eventStats(event))}
 						</div>
 					</div>`,
 				)}
@@ -626,52 +656,43 @@ function halloweenSlide(event: RecapEvent, art: string | null): Slide {
 	};
 }
 
-const WAVE_PATH =
-	"M0 60 C 150 20 250 100 400 60 S 650 20 800 60 S 1050 100 1200 60 V120 H0 Z";
-
-function treasureSlide(event: RecapEvent): Slide {
-	const loot = lootCount(event);
-	const note = EVENT_NOTES[event.slug];
+function jollySlide(event: RecapEvent): Slide {
+	const gifts = event.gifts ?? [];
+	const owned = gifts.filter((gift) => gift.owned).length;
+	const favorite = [...gifts].sort((a, b) => b.playtimeMs - a.playtimeMs)[0];
+	const doors = gifts
+		.map((gift, index) => {
+			const tile = lootTiles({ ...event, items: [gift] }, "kiln-recap-loot", 0);
+			return `<div class="kiln-recap-door${gift.owned ? " is-owned" : ""}" style="--d:${1000 + index * 180}ms;">${tile}<span class="kiln-recap-door-lid" aria-hidden="true">${index + 1}</span></div>`;
+		})
+		.join("");
+	const total = `<span data-kiln-count="${owned}" data-kiln-delay="1100">${owned}</span>`;
+	const headline =
+		owned === gifts.length
+			? `You collected all ${total} gifts`
+			: `You collected ${total} of ${gifts.length} gifts`;
+	const after = 1200 + gifts.length * 180;
 	return {
 		id: `event:${event.slug}`,
-		color: "#0b2a4a",
-		background: {
-			url: RECAP_BACKGROUNDS.treasureIsland,
-			tint: "linear-gradient(180deg, rgba(2, 11, 26, 0.15) 0%, rgba(2, 11, 26, 0.35) 40%, rgba(2, 11, 26, 0.88) 100%)",
-		},
-		duration: 9500,
+		color: "#12301f",
+		background: { url: RECAP_BACKGROUNDS.jollytoriaVillage },
+		duration: 11000,
 		html: `
-			<div class="kiln-recap-sea" aria-hidden="true">
-				${[0, 1, 2].map((i) => `<svg class="kiln-recap-wave" style="--i:${i};" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="${WAVE_PATH}"/></svg>`).join("")}
-			</div>
-			<div class="kiln-recap-event-body kiln-recap-treasure">
+			${particles("fa-snowflake", 22)}
+			<div class="kiln-recap-event-body kiln-recap-halloween">
 				${anim(
-					"zoom",
+					"drop",
 					300,
-					`<div class="kiln-recap-map">
-						<div class="kiln-recap-map-title">${escapeHtml(event.name)}</div>
-						${note ? `<div class="kiln-recap-map-note">${escapeHtml(note)}</div>` : ""}
-						<div class="kiln-recap-map-trail" aria-hidden="true">
-							<svg class="kiln-recap-map-route" viewBox="0 0 300 90" preserveAspectRatio="none">
-								<path d="M12 74 C 50 20, 90 86, 140 50 S 220 10, 262 34"/>
-							</svg>
-							<i class="fas fa-anchor kiln-recap-map-anchor"></i>
-							<i class="fas fa-xmark kiln-recap-map-x"></i>
+					`<div class="kiln-recap-panel is-jolly">
+						<div class="kiln-recap-panel-head text-center text-uppercase fw-bold">${escapeHtml(event.name)}</div>
+						<div class="kiln-recap-panel-body">
+							<div class="fs-5 fw-bold text-center mb-2">${headline}</div>
+							<div class="kiln-recap-gifts${owned === gifts.length ? " is-complete" : ""}" style="--best:${after}ms;">${doors}</div>
+							${anim("rise", after, eventStats(event))}
+							${favorite && favorite.playtimeMs > 0 ? anim("rise", after + 400, `Most of that was in <b>${escapeHtml(favorite.world)}</b>`, "small text-center") : ""}
 						</div>
-						${eventStats(event)}
 					</div>`,
 				)}
-				${
-					loot.total > 0
-						? anim(
-								"rise",
-								2100,
-								`<div class="kiln-recap-loot-head"><span><i class="fas fa-coins me-1"></i>Loot found</span><span>${loot.owned} / ${loot.total}</span></div>
-								<div class="kiln-recap-coins">${lootTiles(event, "kiln-recap-coin", 2400)}</div>
-								${loot.complete ? `<div class="kiln-recap-full-set"><i class="fas fa-gem me-1"></i>Full haul</div>` : ""}`,
-							)
-						: ""
-				}
 			</div>
 		`,
 	};
@@ -685,87 +706,62 @@ function eventSlideFor(
 		const art = RECAP_EVENT_ART[event.slug];
 		return halloweenSlide(event, art ? assetUrl(art) : null);
 	}
-	if (event.slug.startsWith("treasure")) return treasureSlide(event);
+	if (event.gifts?.length) return jollySlide(event);
 	return eventSlide(event);
 }
 
-const KILN_FLAME_PATH =
-	"M255 402C320 402 362 355 360 300C358 250 310 215 285 185C268 165 260 140 256 122C225 140 205 185 225 225C240 255 225 290 195 285C180 280 170 262 168 245C145 270 140 310 150 340C165 385 205 402 255 402Z";
-
-function inferno(): string {
-	const sparks = Array.from({ length: 48 }, (_, i) => {
-		const angle = (i * 360) / 48 + ((i * 47) % 13) - 6;
-		const reach = 220 + ((i * 73) % 260);
-		const delay = 1000 + ((i * 29) % 160);
-		const size = 3 + (i % 3);
-		return `<i style="--a:${angle}deg;--r:${reach}px;--d:${delay}ms;width:${size}px;"></i>`;
-	}).join("");
-	const flames = Array.from({ length: 16 }, (_, i) => {
-		const angle = (i * 360) / 16 + 11;
-		const reach = 160 + ((i * 53) % 180);
-		const size = 1.4 + ((i * 7) % 10) / 10;
-		return `<b class="fas fa-fire" style="--a:${angle}deg;--r:${reach}px;--d:${1020 + ((i * 31) % 140)}ms;font-size:${size}rem;"></b>`;
-	}).join("");
-	const embers = Array.from({ length: 34 }, (_, i) => {
-		const left = (i * 61) % 100;
-		const size = 2 + (i % 4);
-		const duration = 2.6 + ((i * 37) % 30) / 10;
-		const delay = 1.1 + ((i * 53) % 40) / 10;
-		const drift = ((i * 29) % 90) - 45;
-		return `<i style="left:${left}%;width:${size}px;height:${size}px;--drift:${drift}px;animation-duration:${duration}s;animation-delay:${delay}s;"></i>`;
-	}).join("");
-	const flame = (cls: string) =>
-		`<path class="${cls}" d="${KILN_FLAME_PATH}" vector-effect="non-scaling-stroke"/>`;
-	return `
-		<div class="kiln-recap-inferno" aria-hidden="true">
-			<div class="kiln-recap-inferno-heat"></div>
-			<div class="kiln-recap-inferno-core"></div>
-			<svg class="kiln-recap-inferno-flame" viewBox="140 112 230 300">
-				<defs>
-					<linearGradient id="kilnInfernoFill" x1="0" y1="1" x2="0" y2="0">
-						<stop offset="0" stop-color="#fff7ed" stop-opacity="0.55"/>
-						<stop offset="0.35" stop-color="#fb923c" stop-opacity="0.4"/>
-						<stop offset="0.75" stop-color="#ea580c" stop-opacity="0.18"/>
-						<stop offset="1" stop-color="#9a3412" stop-opacity="0"/>
-					</linearGradient>
-				</defs>
-				${flame("is-fill")}
-				${flame("is-glow")}
-				${flame("is-line")}
-			</svg>
-			<div class="kiln-recap-inferno-burst">
-				<div class="kiln-recap-inferno-ring"></div>
-				<div class="kiln-recap-inferno-ring" style="--d:1150ms;"></div>
-				<div class="kiln-recap-inferno-ring" style="--d:1300ms;"></div>
-				${sparks}${flames}
-			</div>
-			<div class="kiln-recap-inferno-embers">${embers}</div>
-		</div>
-		<div class="kiln-recap-forge-flash" aria-hidden="true"></div>
-	`;
-}
+const KILN_STAMPS: Record<string, string> = {
+	"Messages sent": "Chatterbox",
+	"Reviews written": "Critic",
+	"Review replies": "Has a comeback",
+	"Worlds favorited": "World collector",
+	"Outfits saved": "Best dressed",
+	"Themes created": "Decorator",
+	"Achievements pinned": "Show-off",
+};
 
 function kilnSlide(summary: Recap): Slide {
-	const stats = kilnStats(summary).slice(0, 4);
+	const stats = kilnStats(summary);
+	const likes = stats.find((stat) => stat.label === "Likes received");
+	const activity = stats
+		.filter((stat) => stat !== likes)
+		.sort((a, b) => b.count - a.count);
+	const total = activity.reduce((sum, stat) => sum + stat.count, 0);
+	const since = summary.kiln?.memberSince
+		? new Date(summary.kiln.memberSince).toLocaleDateString("en-US", {
+				month: "short",
+				day: "numeric",
+				year: "numeric",
+				timeZone: "UTC",
+			})
+		: null;
+	const row = (label: string, value: string, classes = "") =>
+		`<div class="kiln-recap-receipt-row ${classes}"><span>${escapeHtml(label)}</span><i></i><b>${escapeHtml(value)}</b></div>`;
+	const rule = `<div class="kiln-recap-receipt-rule"></div>`;
 	return {
 		id: "kiln",
 		background: { url: RECAP_BACKGROUNDS.sunlitHall },
 		color: "#1c0a04",
 		duration: 10000,
 		html: `
-			${inferno()}
-			<div class="text-center kiln-recap-inferno-body">
-				${anim("rise", 1900, "And you made Kiln part of it", "fs-5 fw-bold mb-3")}
-				<div class="kiln-recap-inferno-stats">
-					${stats
-						.map((stat, i) =>
-							anim(
-								"pop",
-								2300 + i * 350,
-								`<div class="kiln-recap-mid"><span data-kiln-count="${stat.count}" data-kiln-delay="${2500 + i * 350}">${stat.count}</span></div><div class="small fw-semibold"><i class="fas ${stat.icon} me-1"></i>${escapeHtml(stat.label)}</div>`,
-							),
-						)
-						.join("")}
+			<div class="kiln-recap-receipt">
+				<div class="kiln-recap-printer" aria-hidden="true"><span></span></div>
+				<div class="kiln-recap-feed">
+					<div class="kiln-recap-paper">
+						<div class="kiln-recap-receipt-title"><i class="fas fa-fire me-1"></i>KILN</div>
+						<div>Your ${summary.year} receipt</div>
+						${since ? `<div>Customer since ${since}</div>` : ""}
+						${rule}
+						${activity.map((stat, i) => row(stat.label, stat.count.toLocaleString("en-US"), i === 0 ? "is-top" : "")).join("")}
+						${rule}
+						${row("Total", total.toLocaleString("en-US"), "is-total")}
+						${likes ? row("Likes received", likes.count.toLocaleString("en-US")) : ""}
+						<div class="kiln-recap-receipt-foot">
+							${activity[0] ? anim("stamp", 3600, `<span class="kiln-recap-stamp">${KILN_STAMPS[activity[0].label]}</span>`) : ""}
+							<div class="kiln-recap-barcode" aria-hidden="true"></div>
+							<div>Thanks for using Kiln</div>
+						</div>
+					</div>
 				</div>
 			</div>
 		`,
@@ -876,9 +872,11 @@ function buildSlides(
 	summary: Recap,
 	imageUrl: string,
 	assetUrl: (path: PublicPath) => string,
+	hiddenSlides: string[],
 ): Slide[] {
 	const insights = recapInsights(summary);
 	return reelSlideIds(summary).flatMap((id): Slide[] => {
+		if (hiddenSlides.includes(id)) return [];
 		if (id === "intro") return [introSlide(summary, imageUrl)];
 		if (id === "playtime") return [playtimeSlide(summary)];
 		if (id === "topWorld")
@@ -917,7 +915,12 @@ export function openRecapReel(
 	options: RecapReelOptions,
 ): () => void {
 	document.querySelector(".kiln-recap-reel")?.remove();
-	const slides = buildSlides(summary, options.imageUrl, options.assetUrl);
+	const slides = buildSlides(
+		summary,
+		options.imageUrl,
+		options.assetUrl,
+		options.hiddenSlides ?? [],
+	);
 	const reel = document.createElement("div");
 	reel.className = "kiln-recap-reel";
 	reel.setAttribute("role", "dialog");
@@ -1010,6 +1013,7 @@ export function openRecapReel(
 		status.textContent =
 			tile.dataset.kilnOwned === "true" ? "Owned" : "Not owned";
 		tip.replaceChildren(art, name, status);
+		tip.classList.toggle("is-jolly", tile.closest(".is-jolly") !== null);
 		tip.classList.remove("d-none");
 
 		const bounds = stage.getBoundingClientRect();
@@ -1045,9 +1049,13 @@ export function openRecapReel(
 		if (tileFrom(event.target) === tipTile) hideTip();
 	});
 
+	let pausedByLeave = false;
+	let resumedAt = -Infinity;
+
 	const go = (next: number) => {
 		if (next < 0 || next >= slides.length || next === index) return;
 		pausedByTip = false;
+		pausedByLeave = false;
 		hideTip();
 		index = next;
 		sections.forEach((section, i) => {
@@ -1076,10 +1084,15 @@ export function openRecapReel(
 		schedule();
 	};
 
+	let holdTimer = 0;
+	let held = false;
+
 	const close = () => {
 		clearTimeout(timer);
 		document.removeEventListener("keydown", onKey, true);
 		document.removeEventListener("visibilitychange", onVisibility);
+		window.removeEventListener("blur", pauseForLeave);
+		window.removeEventListener("focus", resumeOnReturn);
 		document.documentElement.style.overflow = previousOverflow;
 		reel.remove();
 	};
@@ -1094,12 +1107,27 @@ export function openRecapReel(
 		event.stopPropagation();
 	};
 
-	const onVisibility = () => {
-		if (document.hidden) setPaused(true);
+	const pauseForLeave = () => {
+		clearTimeout(holdTimer);
+		if (!paused || pausedByTip || held) pausedByLeave = true;
+		held = false;
+		pausedByTip = false;
+		setPaused(true);
+		hideTip();
 	};
 
-	let holdTimer = 0;
-	let held = false;
+	const resumeOnReturn = () => {
+		if (!pausedByLeave || document.hidden || !document.hasFocus()) return;
+		pausedByLeave = false;
+		resumedAt = performance.now();
+		setPaused(false);
+	};
+
+	const onVisibility = () => {
+		if (document.hidden) pauseForLeave();
+		else resumeOnReturn();
+	};
+
 	stage.addEventListener("pointerdown", (event) => {
 		if ((event.target as HTMLElement).closest("button, a, [data-kiln-item]"))
 			return;
@@ -1136,8 +1164,9 @@ export function openRecapReel(
 		if (target === reel) return close();
 		const action = target.closest<HTMLElement>("[data-kiln]")?.dataset.kiln;
 		if (action === "reel-close") close();
-		else if (action === "reel-pause") setPaused(!paused);
-		else if (action === "reel-jump")
+		else if (action === "reel-pause") {
+			if (performance.now() - resumedAt > 500) setPaused(!paused);
+		} else if (action === "reel-jump")
 			go(
 				Number(
 					target.closest<HTMLElement>("[data-kiln-slide]")!.dataset.kilnSlide,
@@ -1167,6 +1196,8 @@ export function openRecapReel(
 
 	document.addEventListener("keydown", onKey, true);
 	document.addEventListener("visibilitychange", onVisibility);
+	window.addEventListener("blur", pauseForLeave);
+	window.addEventListener("focus", resumeOnReturn);
 	go(0);
 	stage.focus();
 	return close;

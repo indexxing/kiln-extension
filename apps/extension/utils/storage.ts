@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { WxtStorageItem } from "wxt/storage";
+import { featureFlag } from "@/utils/featureFlags";
 import type { RequestLogData } from "@/utils/requestLog";
 import preferencesList from "../public/preferences.json";
 import type { FeatureId } from "./featureIds.generated";
@@ -538,7 +539,7 @@ preferences.getPreferences = async function () {
 	const addonReleased = flags["general.addon.released"] === true;
 	const activeEnabled = mergedEnabled.filter(
 		(id) =>
-			flags[`features.${id}.enabled`] !== false &&
+			flags[featureFlag(id, "enabled")] !== false &&
 			!(!addonReleased && addonOnlyIds.has(id)) &&
 			!(mobile && desktopOnlyIds.has(id)) &&
 			!(!chrome && chromeOnlyIds.has(id)) &&
@@ -569,7 +570,7 @@ preferences.setValue = async function (value) {
 	for (const id of rawStored.enabled ?? []) {
 		if (enabled.has(id) || disabled.includes(id)) continue;
 		const filteredOut =
-			flags[`features.${id}.enabled`] === false ||
+			flags[featureFlag(id, "enabled")] === false ||
 			(!addonReleased && addonOnlyIds.has(id)) ||
 			(mobile && desktopOnlyIds.has(id)) ||
 			(!chrome && chromeOnlyIds.has(id)) ||
@@ -871,9 +872,15 @@ export const _errorLog = storage.defineItem<KilnErrorLogEntry[]>(
 	},
 );
 
-export const _giftSeen = storage.defineItem<number[]>("local:giftSeen", {
-	fallback: [],
-});
+export const _giftCardDismissed = storage.defineItem<number[]>(
+	"local:giftCardDismissed",
+	{ fallback: [] },
+);
+
+export const _giftAccess = storage.defineItem<Record<number, boolean>>(
+	"local:giftAccess",
+	{ fallback: {} },
+);
 
 export const _giftCheckIns = storage.defineItem<Record<number, number>>(
 	"local:giftCheckIns",

@@ -258,6 +258,30 @@ onMessage("getUsersPronouns", ({ data: userIds }) =>
 	}),
 );
 
+onMessage("showGiftDismissedAlert", ({ sender }) =>
+	handle(async () => {
+		const tabId = await resolveInjectableTabId(sender);
+		if (tabId == null) return false;
+
+		const results = await browser.scripting.executeScript({
+			target: { tabId },
+			world: "MAIN",
+			func: () => {
+				// @ts-expect-error
+				const Swal = window.Swal;
+				Swal?.fire({
+					icon: "info",
+					title: "Gift card dismissed",
+					text: "You can still access your gifts in Settings, under the Sync & Extras tab, in Extras.",
+				});
+				return !!Swal;
+			},
+		});
+
+		return results[0]?.result === true;
+	}),
+);
+
 onMessage("showSecurityKeyRenamePrompt", ({ data: { currentName }, sender }) =>
 	handle(async () => {
 		const tabId = await resolveInjectableTabId(sender);

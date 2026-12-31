@@ -22,7 +22,6 @@ import {
 	_showKilnDisclosures,
 	preferences,
 } from "@/utils/storage";
-import { kilnDisclosureBadgeHtml } from "@/utils/utilities";
 import * as discovery from "./discovery";
 import * as inventory from "./inventory";
 import * as view from "./view";
@@ -132,46 +131,9 @@ export default defineContentScript({
 				window.location.pathname.includes("inventory") &&
 				values.enabled.includes("inventoryCollectibles")
 			) {
-				runFeature("inventoryCollectibles", () => {
-					const nav = document.getElementsByClassName("nav-pills")[0];
-					const parts = window.location.pathname.split("/");
-					const profileBase = `/${parts[1]}/${parts[2]}`;
-					const collectibleNav = document.createElement("li");
-					collectibleNav.classList.add("nav-item");
-					collectibleNav.innerHTML = `
-					<a href="${profileBase}/inventory/collectibles/" class="nav-link">
-						<i class="fa-regular fa-sparkles me-1"></i>
-						<span class="pilltitle">Collectibles</span>${kilnDisclosureBadgeHtml(showDisclosures)}
-					</a>
-					`;
-					nav.appendChild(collectibleNav);
-
-					if (window.location.pathname.split("/")[4] === "collectibles") {
-						Array.from(nav.children).forEach((element) => {
-							element = element.children[0];
-							if (!(element === collectibleNav)) {
-								if (element.classList.contains("active")) {
-									element.classList.remove("active");
-								}
-							}
-						});
-						collectibleNav.children[0].classList.add("active");
-
-						const hoardedItemsCard = document.createElement("li");
-						hoardedItemsCard.classList.add("nav-item", "text-center");
-						hoardedItemsCard.innerHTML = `
-						<h6 class="section-title mt-3 px-2">
-							Hoarded Items${kilnDisclosureBadgeHtml(showDisclosures)}
-						</h6>
-						<div class="card bg-dark mt-2">
-							<div class="card-body" id="p+hoarded_card"></div>
-						</div>
-						`;
-						nav.appendChild(hoardedItemsCard);
-
-						inventory.collectibleInventoryCategory(userId);
-					}
-				});
+				runFeature("inventoryCollectibles", () =>
+					inventory.collectiblesTab(userId, showDisclosures),
+				);
 			} else {
 				const blocked = document.querySelector(".card-body:has(.fa-ban)");
 

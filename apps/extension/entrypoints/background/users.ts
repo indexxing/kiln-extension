@@ -18,6 +18,7 @@ import { Extension, PolyTrack, Polytoria } from "@kiln/schemas";
 import z from "zod";
 import { endpoints } from "@/utils/endpoints";
 import { onMessage } from "@/utils/messaging";
+import { promptAlias, toastAliasChanged } from "@/utils/pageDialogs";
 import { getFlag, pullKVCache } from "@/utils/utilities";
 import {
 	ApiDisabledError,
@@ -155,6 +156,27 @@ onMessage(
 				false,
 			);
 		}),
+);
+
+onMessage("getOwnTradeInventory", ({ data: userId, sender }) =>
+	handle(async () => {
+		const tabId = await resolveInjectableTabId(sender);
+		if (tabId == null) throw new Error("No active tab");
+
+		const results = await browser.scripting.executeScript({
+			target: { tabId },
+			world: "MAIN",
+			args: [userId],
+			func: async (userId: number) => {
+				const res = await fetch(`/api/trade/items?id=${userId}`, {
+					credentials: "include",
+				});
+				return res.ok ? await res.json() : null;
+			},
+		});
+
+		return Polytoria.TradeInventoryApiSchema.parse(results[0]?.result);
+	}),
 );
 
 export async function fetchOwnedAssetMap(
@@ -497,21 +519,7 @@ onMessage("changeUserAlias", ({ data: { userId, currentAlias }, sender }) => {
 			target: { tabId },
 			world: "MAIN",
 			args: [currentAlias ?? null],
-			func: async (currentAlias: string) => {
-				// @ts-expect-error
-				const { value, isConfirmed } = await window.Swal.fire({
-					title: "Change alias",
-					input: "text",
-					inputLabel: "New alias",
-					inputValue: currentAlias ?? "",
-					inputPlaceholder: "Enter alias...",
-					showCancelButton: true,
-					confirmButtonText: "Save",
-				});
-
-				if (!isConfirmed) return null;
-				return value as string;
-			},
+			func: promptAlias,
 		});
 
 		const newAlias = results[0]?.result;
@@ -526,19 +534,7 @@ onMessage("changeUserAlias", ({ data: { userId, currentAlias }, sender }) => {
 			target: { tabId },
 			world: "MAIN",
 			args: [newAlias],
-			func: (newAlias: string) => {
-				// @ts-expect-error
-				window.Swal.fire({
-					icon: "success",
-					title: "Alias changed!",
-					text: newAlias || "Alias removed",
-					timer: 3000,
-					timerProgressBar: true,
-					showConfirmButton: false,
-					toast: true,
-					position: "bottom-end",
-				});
-			},
+			func: toastAliasChanged,
 		});
 	});
 });

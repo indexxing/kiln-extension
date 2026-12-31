@@ -3,7 +3,7 @@ import { z } from "zod";
 export const REVEALS_AT = Date.parse("2026-12-25T08:00:00-06:00");
 export const ENDS_AT = Date.parse("2027-01-01T08:00:00-06:00");
 export const DRAWS_AT = ENDS_AT;
-export const WIDGET_ENDS_AT = Date.parse("2027-01-15T08:00:00-06:00");
+export const EXPIRES_AT = Date.parse("2027-01-31T08:00:00-06:00");
 export const DRAW_PRIZE_BRICKS = 1150;
 export const WIN_MESSAGE = `You won ${DRAW_PRIZE_BRICKS.toLocaleString("en-US")} Bricks from Index! Click to redeem your gift.`;
 export const WIN_NOTIFICATION = "gift-draw";
@@ -70,6 +70,10 @@ export const StatusSchema = z.object({
 	}),
 });
 export type Status = z.infer<typeof StatusSchema>["data"];
+
+export const AccessSchema = z.object({
+	data: z.object({ eligible: z.boolean() }),
+});
 
 export const WorldSchema = z.object({
 	data: z.object({

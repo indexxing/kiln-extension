@@ -406,6 +406,29 @@ function attachUserSuggest(
 	input.addEventListener("blur", hideSuggestions);
 }
 
+function keepMenuInside(
+	menu: HTMLElement,
+	toggle: HTMLElement,
+	container: HTMLElement,
+): void {
+	const gap = 4;
+	const bounds = container.getBoundingClientRect();
+	const anchor = toggle.getBoundingClientRect();
+	let rect = menu.getBoundingClientRect();
+	if (
+		rect.bottom > bounds.bottom - gap &&
+		anchor.top - bounds.top > bounds.bottom - anchor.bottom
+	) {
+		menu.classList.add("kiln-pm-menu-up");
+		rect = menu.getBoundingClientRect();
+	}
+	const shift = (start: number, end: number, min: number, max: number) =>
+		Math.max(min + gap - start, Math.min(0, max - gap - end));
+	const x = shift(rect.left, rect.right, bounds.left, bounds.right);
+	const y = shift(rect.top, rect.bottom, bounds.top, bounds.bottom);
+	menu.style.translate = `${x}px ${y}px`;
+}
+
 class MessagingWidget {
 	private readonly host: HTMLElement;
 	private open = false;
@@ -2643,12 +2666,7 @@ class MessagingWidget {
 			toggle.setAttribute("aria-expanded", "true");
 			document.addEventListener("pointerdown", onOutside, true);
 			const body = this.host.querySelector<HTMLElement>(".kiln-pm-body");
-			if (
-				body &&
-				menu.getBoundingClientRect().bottom >
-					body.getBoundingClientRect().bottom
-			)
-				menu.classList.add("kiln-pm-menu-up");
+			if (body) keepMenuInside(menu, toggle, body);
 			menu.querySelector("button")?.focus({ preventScroll: true });
 		};
 

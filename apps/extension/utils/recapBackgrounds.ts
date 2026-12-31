@@ -26,7 +26,6 @@ export const RECAP_BACKGROUNDS = {
 	beachPier: `${BLOG}2023/08/Render5.png`,
 	nightHouse: `${BLOG}2022/10/PolytoriaShowcase14.png`,
 	foggyShip: `${BLOG}2025/04/thubm.png`,
-	treasureIsland: `${BLOG}2025/08/image.png`,
 	auroraVillage: `${WORLD}XF0Xrr-FZLZlEhoqnxTcf6YLOGt2Qdrt.png`,
 	skyIslands: `${WORLD}D1UdmWNbMV5HILGvATo4P1T7_6R-iQ56.png`,
 	floatingIsland: `${WORLD}oq8F-4URTcRapzgI8rQXTv8i2PA9Du7j.png`,

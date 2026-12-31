@@ -107,6 +107,19 @@ export const InventoryApiSchema = z.object({
 });
 export type InventoryApi = z.infer<typeof InventoryApiSchema>;
 
+export const TradeInventoryApiSchema = z.array(
+	z.object({
+		id: z.number().int(),
+		serial: z.number().int(),
+		asset: z.object({
+			id: z.number().int(),
+			name: z.string(),
+			thumbnailUrl: z.string().url(),
+		}),
+	}),
+);
+export type TradeInventoryApi = z.infer<typeof TradeInventoryApiSchema>;
+
 export const PlaceApiSchema = z.object({
 	id: z.number(),
 	name: z.string(),
