@@ -18,17 +18,23 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import type { AccessoryTransform, AvatarIFrameState } from "@/utils/types";
 import {
 	AVATAR_POSES,
+	type AvatarPose,
 	applyPose,
 	captureRig,
 	type Rig,
 	resetRig,
-} from "./avatarPoses";
+} from "./poses";
+import type {
+	AccessoryTransform,
+	AvatarIFrameState,
+	AvatarProp,
+} from "./types";
 
 const BODY_GLB = "https://cdn.polytoria.com/static/Pauly-DS-yCzTt.glb";
 const RETRO_HAT_Y_OFFSET = 1.5;
+const SHADOW_NAME = "kiln-shadow";
 
 const MAT_TO_COLOR: Partial<Record<string, keyof AvatarIFrameState>> = {
 	Head: "headColor",
@@ -126,6 +132,32 @@ function buildClothingTex(
 	return makeTexture(canvas);
 }
 
+function makeShadow(box: THREE.Box3, ground: number): THREE.Mesh {
+	const canvas = document.createElement("canvas");
+	canvas.width = canvas.height = 128;
+	const ctx = canvas.getContext("2d")!;
+	const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+	gradient.addColorStop(0, "rgba(0,0,0,0.45)");
+	gradient.addColorStop(1, "rgba(0,0,0,0)");
+	ctx.fillStyle = gradient;
+	ctx.fillRect(0, 0, 128, 128);
+
+	const size = box.getSize(new THREE.Vector3());
+	const center = box.getCenter(new THREE.Vector3());
+	const shadow = new THREE.Mesh(
+		new THREE.PlaneGeometry(size.x * 1.3, Math.max(size.z * 2, size.x * 0.6)),
+		new THREE.MeshBasicMaterial({
+			map: new THREE.CanvasTexture(canvas),
+			transparent: true,
+			depthWrite: false,
+		}),
+	);
+	shadow.name = SHADOW_NAME;
+	shadow.rotation.x = -Math.PI / 2;
+	shadow.position.set(center.x, ground, center.z);
+	return shadow;
+}
+
 function patchGLBNodeNames(
 	buffer: ArrayBuffer,
 	nameMap: Map<string, string>,
@@ -198,7 +230,10 @@ export class AvatarRenderer {
 	private clips: THREE.AnimationClip[] = [];
 	private rig: Rig = new Map();
 	private defaultAnimation = "Idle";
-	private pose: string | null = null;
+	private pose: AvatarPose | null = null;
+	private bodyBox = new THREE.Box3();
+	private elevation = 0;
+	private onStep: (step: string) => void = () => {};
 	private clock = new THREE.Clock();
 	private hasLoaded = false;
 	private animId: number | null = null;
@@ -216,7 +251,11 @@ export class AvatarRenderer {
 	>();
 	private accessoryPivot = new Map<string, THREE.Vector3>();
 
-	constructor(canvas: HTMLCanvasElement, options?: { transparent?: boolean }) {
+	constructor(
+		canvas: HTMLCanvasElement,
+		options?: { transparent?: boolean; onStep?: (step: string) => void },
+	) {
+		if (options?.onStep) this.onStep = options.onStep;
 		this.scene = new THREE.Scene();
 		if (!options?.transparent) {
 			this.scene.background = new THREE.Color(0x1a1a1a);
@@ -356,10 +395,12 @@ export class AvatarRenderer {
 		) as string[];
 
 		if (!this.cachedBodyGltf) {
+			this.onStep("Loading the body model");
 			this.cachedBodyGltf = await loadGLB(this.loader, BODY_GLB);
 			if (!isCurrent()) return;
 		}
 
+		this.onStep(`Loading ${clothingUrls.length} clothing texture(s)`);
 		const clothingImages = (
 			await Promise.all(
 				clothingUrls.map((url) => loadImage(url).catch(() => null)),
@@ -367,6 +408,7 @@ export class AvatarRenderer {
 		).filter((img) => img !== null);
 		if (!isCurrent()) return;
 
+		this.onStep(faceUrl ? "Loading the face" : "No face to load");
 		const faceTexture = faceUrl
 			? await buildFaceTexture(avatar.headColor, faceUrl)
 			: null;
@@ -384,6 +426,7 @@ export class AvatarRenderer {
 			return tex;
 		};
 
+		this.onStep("Applying colors and textures");
 		const bodyScene = skeletonClone(this.cachedBodyGltf.scene);
 
 		const animations: THREE.AnimationClip[] = (
@@ -441,6 +484,7 @@ export class AvatarRenderer {
 		let activeBodyScene: THREE.Object3D = bodyScene;
 
 		if (bodyUrl) {
+			this.onStep("Loading the custom body");
 			try {
 				const bodyGltf = await loadGLB(this.loader, bodyUrl);
 				if (!isCurrent()) {
@@ -503,6 +547,8 @@ export class AvatarRenderer {
 			} catch {}
 		}
 
+		group.updateMatrixWorld(true);
+		const bodyBox = new THREE.Box3().setFromObject(activeBodyScene, true);
 		const rig = captureRig(activeBodyScene);
 		const headBone =
 			rig.get("Head")?.bone ?? activeBodyScene.getObjectByName("Head") ?? null;
@@ -527,6 +573,9 @@ export class AvatarRenderer {
 		const localAccessoryPivot = new Map<string, THREE.Vector3>();
 		let toolScene: THREE.Object3D | null = null;
 
+		this.onStep(
+			`Loading ${accUrls.length} hat(s)${toolUrl ? " and a tool" : ""}`,
+		);
 		await Promise.all(
 			[...accUrls, ...(toolUrl ? [toolUrl] : [])].map(async (url) => {
 				try {
@@ -569,6 +618,8 @@ export class AvatarRenderer {
 		this.mixer = localMixer;
 		this.clips = localClips;
 		this.rig = rig;
+		this.bodyBox = bodyBox;
+		this.elevation = 0;
 		this.defaultAnimation = animName;
 		this.accessoryObjects = localAccessoryObjects;
 		this.accessoryBase = localAccessoryBase;
@@ -658,9 +709,10 @@ export class AvatarRenderer {
 			.sub(pivotAtFinal);
 	}
 
-	setPose(id: string | null): void {
-		const pose = id ? AVATAR_POSES[id] : undefined;
-		this.pose = pose ? id : null;
+	setPose(value: string | AvatarPose | null): void {
+		const pose =
+			typeof value === "string" ? AVATAR_POSES[value] : (value ?? undefined);
+		this.pose = pose ?? null;
 		this.mixer?.stopAllAction();
 		if (pose) {
 			applyPose(this.rig, pose);
@@ -668,6 +720,70 @@ export class AvatarRenderer {
 		}
 		resetRig(this.rig);
 		this.playAnimation(this.defaultAnimation);
+	}
+
+	async addProps(props: AvatarProp[]): Promise<void> {
+		const group = this.avatarGroup;
+		if (!group) throw new Error("No avatar loaded");
+		if (!props.length) return;
+
+		const unit = this.bodyBox.max.y - this.bodyBox.min.y;
+		const ground = this.bodyBox.min.y;
+		const center = this.bodyBox.getCenter(new THREE.Vector3());
+		group.add(makeShadow(this.bodyBox, ground + unit * 0.002));
+
+		for (const prop of props) {
+			this.onStep("Placing a prop");
+			const model = (await loadGLB(this.loader, prop.url)).scene as THREE.Group;
+			const [x, y, z] = prop.position ?? [0, 0, 0];
+			const [rx, ry, rz] = (prop.rotation ?? [0, 0, 0]).map(
+				THREE.MathUtils.degToRad,
+			);
+			model.position.set(
+				center.x + x * unit,
+				ground + y * unit,
+				center.z + z * unit,
+			);
+			model.rotation.set(rx, ry, rz);
+			model.scale.setScalar(unit * (prop.scale ?? 1));
+			group.add(model);
+			model.updateMatrixWorld(true);
+			const box = new THREE.Box3().setFromObject(model, true);
+			group.add(makeShadow(box, ground + unit * 0.003));
+		}
+		this.elevation = 0.14;
+	}
+
+	snapshot(width: number, height: number, quality = 0.92): string {
+		if (!this.avatarGroup) throw new Error("No avatar loaded");
+		if (this.animId !== null) cancelAnimationFrame(this.animId);
+		this.animId = null;
+		this.renderer.setPixelRatio(1);
+		this.renderer.setSize(width, height, false);
+		this.camera.aspect = width / height;
+		this.camera.updateProjectionMatrix();
+
+		this.avatarGroup.updateMatrixWorld(true);
+		const box = new THREE.Box3();
+		for (const child of this.avatarGroup.children)
+			if (child.name !== SHADOW_NAME) box.expandByObject(child, true);
+		const center = box.getCenter(new THREE.Vector3());
+		const size = box.getSize(new THREE.Vector3());
+		const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+		const distance =
+			Math.max(size.y / 2 / tan, size.x / 2 / (tan * this.camera.aspect)) *
+				1.08 +
+			size.z / 2;
+		this.controls.maxDistance = Number.POSITIVE_INFINITY;
+		this.controls.target.copy(center);
+		this.camera.position.set(
+			center.x,
+			center.y + distance * this.elevation,
+			center.z + distance,
+		);
+		this.controls.update();
+		this.renderer.render(this.scene, this.camera);
+		return this.renderer.domElement.toDataURL("image/webp", quality);
 	}
 
 	playAnimation(name: string): void {

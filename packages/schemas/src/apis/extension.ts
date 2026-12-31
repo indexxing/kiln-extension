@@ -72,6 +72,14 @@ export const ExtensionConfigSchema = z.object({
 		maxDirectMessageLength: z.number().positive().default(1000),
 		maxGroupMessageLength: z.number().positive().default(1000),
 		maxSyncedBlocks: z.number().positive().default(5000),
+		giftAudioBricks: z.number().nonnegative().default(150),
+		giftAudioPoolBricks: z.number().nonnegative().default(1500),
+		giftDrawMinKilnDays: z.number().nonnegative().default(30),
+		giftMeshes: z.number().nonnegative().default(5),
+		giftMinKilnDays: z.number().nonnegative().default(30),
+		giftMinPlaceVisits: z.number().nonnegative().default(0),
+		giftMaxRiskScore: z.number().nonnegative().default(30),
+		giftMaxWorldIdleDays: z.number().nonnegative().default(60),
 	}),
 	users: z.object({
 		generativeAI: z.array(z.number()),
@@ -1336,6 +1344,14 @@ export const MESSAGE_REPORT_REASONS = [
 ] as const;
 export type MessageReportReason = (typeof MESSAGE_REPORT_REASONS)[number];
 
+const MessageReply = z.object({
+	id: z.number(),
+	senderId: z.number().nullable(),
+	senderUsername: z.string().nullable(),
+	preview: z.string(),
+});
+export type MessageReply = z.infer<typeof MessageReply>;
+
 const DirectMessage = z.object({
 	id: z.number(),
 	senderId: z.number(),
@@ -1348,6 +1364,8 @@ const DirectMessage = z.object({
 	status: z.enum(["approved", "pending", "declined"]),
 	createdAt: z.string(),
 	readAt: z.string().nullable(),
+	deleted: z.boolean().default(false),
+	replyTo: MessageReply.nullable().default(null),
 });
 export type DirectMessage = z.infer<typeof DirectMessage>;
 
@@ -1430,6 +1448,8 @@ const GroupMessage = z.object({
 	audioUrl: z.string().nullable().default(null),
 	status: z.enum(["approved", "pending", "declined"]),
 	createdAt: z.string(),
+	deleted: z.boolean().default(false),
+	replyTo: MessageReply.nullable().default(null),
 });
 export type GroupMessage = z.infer<typeof GroupMessage>;
 
@@ -1438,6 +1458,7 @@ const GroupConversation = z.object({
 	name: z.string(),
 	memberCount: z.number(),
 	unread: z.number(),
+	muted: z.boolean().default(false),
 	lastMessage: GroupMessage.nullable(),
 	createdAt: z.string(),
 });
@@ -1479,6 +1500,8 @@ export const GroupChatApi = z.object({
 		name: z.string(),
 		ownerId: z.number(),
 		unavailableReason: z.string().nullable(),
+		muted: z.boolean().default(false),
+		mutedUserIds: z.array(z.number()).default([]),
 		members: z.array(GroupMember),
 		messages: z.array(GroupMessage),
 		hasMore: z.boolean(),
@@ -1574,8 +1597,13 @@ export const UserProfileApi = z.object({
 				pronouns: z.string().nullable(),
 				editing: z.boolean(),
 				likes: z.number(),
+				giftBadge: z.boolean().optional(),
 				pinnedAchievements: z.array(z.number()),
 				publicOutfits: z.array(PublicOutfit),
+				avatarPose: z
+					.object({ url: z.string().url(), name: z.string().optional() })
+					.nullable()
+					.optional(),
 			})
 			.nullable(),
 	}),

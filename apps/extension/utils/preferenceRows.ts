@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { Gifts } from "@kiln/schemas";
 import { escapeHtml } from "@/utils/escapeHtml";
 import type { FeatureId } from "@/utils/featureIds.generated";
 import { playMessageSound } from "@/utils/messageSound";
@@ -97,6 +98,7 @@ export function isSettingAvailable(
 	return !(
 		setting.tags.includes("misc") ||
 		setting.hide ||
+		(setting.id === "avatarPoses" && !Gifts.posesRevealed()) ||
 		flags[`features.${setting.id}.hide`] === true ||
 		(setting.desktopOnly && isMobileDevice()) ||
 		(setting.requiresAddon &&

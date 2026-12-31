@@ -18,6 +18,7 @@ import type { PolyTrack, Polytoria } from "@kiln/schemas";
 import errorIcon from "@/assets/error.svg";
 import sadFace from "@/assets/sad-face.webp";
 import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
+import { giftWidget } from "@/utils/gift";
 import { JOLLYTORIA_PARAM, showJollytoriaPage } from "@/utils/jollytoria";
 import { dressJollytoriaCard } from "@/utils/jollytoriaCard";
 import {
@@ -106,6 +107,8 @@ export default defineContentScript({
 			if (values.enabled.includes("searchFeedPosts")) searchFeedPosts();
 
 			if (values.enabled.includes("recap")) recap(showDisclosures);
+
+			giftWidget(showDisclosures);
 
 			if (values.enabled.includes("reorderableHomepage"))
 				reorderableHomepage(showDisclosures);
@@ -1899,6 +1902,8 @@ async function recap(showDisclosures: boolean) {
 
 const REORDERABLE_SECTION_LABELS: Record<string, string> = {
 	"home-recap": RECAP_NAME,
+	"home-gift-win": "Kiln Gift Prize",
+	"home-gift": "Kiln Gift",
 	"home-eventProgress": "Event Progress",
 	"home-pinnedWorlds": "Pinned Worlds",
 	"home-friendsOnline": "Friends",
@@ -1965,6 +1970,18 @@ async function reorderableHomepage(showDisclosures: boolean) {
 		}
 	};
 
+	const withUnlisted = (stored: string[]) => {
+		const order = [...stored];
+		for (const { container } of groups) {
+			let previous = -1;
+			for (const { id } of getSections(container)) {
+				if (!order.includes(id)) order.splice(previous + 1, 0, id);
+				previous = order.indexOf(id);
+			}
+		}
+		return order;
+	};
+
 	const applyOrder = async () => {
 		const storedOrder = await _homepageSectionOrder.getValue();
 		if (storedOrder.length === 0) return;
@@ -1976,7 +1993,7 @@ async function reorderableHomepage(showDisclosures: boolean) {
 			order.splice(Math.min(index, order.length), 0, id);
 		}
 
-		orderSections(order);
+		orderSections(withUnlisted(order));
 	};
 
 	await applyOrder();

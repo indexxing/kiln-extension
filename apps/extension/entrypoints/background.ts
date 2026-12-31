@@ -50,9 +50,11 @@ import "./background/forumSearch";
 import "./background/feedSearch";
 import "./background/search";
 import "./background/addons";
+import "./background/avatarPoses";
 import "./background/recap";
 import { scheduleAssetApprovalCheck } from "./background/assetApprovals";
 import { logError, purgeOldErrors } from "./background/errors";
+import { checkInForGift } from "./background/gifts";
 import { scheduleThemeAutoUpdateCheck } from "./background/themeAutoUpdate";
 
 export { ApiDisabledError, ApiHttpError, NoSessionError };
@@ -230,6 +232,8 @@ export default defineBackground(() => {
 			}
 		})
 		.catch(reportStartupError("migrateLegacySettings"));
+
+	checkInForGift().catch(reportStartupError("checkInForGift"));
 
 	setupContextMenus();
 });

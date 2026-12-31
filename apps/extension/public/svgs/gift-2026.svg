@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 206" width="180" height="206">
+	<defs>
+		<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+			<stop offset="0" stop-color="#e0464f"/>
+			<stop offset="0.55" stop-color="#b92f3a"/>
+			<stop offset="1" stop-color="#2f8a4c"/>
+		</linearGradient>
+		<linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fffaf0"/>
+			<stop offset="1" stop-color="#ffe3b0"/>
+		</linearGradient>
+		<clipPath id="hex">
+			<path d="M81 3Q90-2 99 3L171 44Q180 49 180 59V147Q180 157 171 162L99 203Q90 208 81 203L9 162Q0 157 0 147V59Q0 49 9 44Z"/>
+		</clipPath>
+	</defs>
+	<g clip-path="url(#hex)">
+		<rect width="180" height="206" fill="url(#bg)"/>
+		<path d="M-10 96 62 24 90 52 18 124ZM118 182 190 110V150L146 194Z" fill="#000" opacity="0.1"/>
+	</g>
+	<g fill="url(#fg)">
+		<path d="M88 76C78 54 54 50 51 64C49 76 66 80 88 80ZM92 76C102 54 126 50 129 64C131 76 114 80 92 80Z"/>
+		<rect x="40" y="80" width="44" height="24" rx="5"/>
+		<rect x="96" y="80" width="44" height="24" rx="5"/>
+		<path d="M47 110H84V154H54Q47 154 47 147ZM96 110H133V147Q133 154 126 154H96Z"/>
+	</g>
+	<path d="M62 66Q69 60 78 71Q67 73 62 66ZM118 66Q111 60 102 71Q113 73 118 66Z" fill="#b92f3a"/>
+	<path d="M25 24Q29 41 46 45Q29 49 25 66Q21 49 4 45Q21 41 25 24Z" fill="#ffe56b"/>
+	<path d="M157 148Q160 161 173 164Q160 167 157 180Q154 167 141 164Q154 161 157 148Z" fill="#aef59a"/>
+</svg>

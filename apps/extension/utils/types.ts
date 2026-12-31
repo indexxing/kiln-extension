@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import type { AccessoryTransform, AvatarIFrameState } from "@kiln/avatar";
 import type { Extension, Polytoria } from "@kiln/schemas";
 
 export type ApiTypes =
@@ -106,28 +107,6 @@ export type AvatarSandboxOutfit = {
 	name: string;
 	createdAt: string;
 	data: AvatarIFrameState;
-};
-
-export type AccessoryTransform = {
-	position: [number, number, number];
-	rotation: [number, number, number];
-	scale: number;
-};
-
-export type AvatarIFrameState = {
-	useCharacter: boolean;
-	items: (number | string)[];
-	clothing?: (number | string)[];
-	face?: number | string;
-	body?: number | string;
-	tool?: number | string;
-	headColor: string;
-	torsoColor: string;
-	leftArmColor: string;
-	rightArmColor: string;
-	leftLegColor: string;
-	rightLegColor: string;
-	itemTransforms?: Record<string, AccessoryTransform>;
 };
 
 export type TradeItem = {
@@ -298,3 +277,5 @@ export type ParsedTrade = {
 	counterparty: string;
 	sides: [TradeSide, TradeSide];
 };
+
+export type { AccessoryTransform, AvatarIFrameState };

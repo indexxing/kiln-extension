@@ -18,6 +18,12 @@ import errorIcon from "@/assets/error.svg";
 import data from "@/public/preferences.json";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml } from "@/utils/escapeHtml";
+import {
+	canDemoGift,
+	type GiftDemo,
+	openGiftDemo,
+	PRIZE_DEMO_URL,
+} from "@/utils/gift";
 import { sendMessage } from "@/utils/messaging";
 import { BLOCKED_LIST_FEATURE } from "@/utils/polytoriaBlocks";
 import {
@@ -2394,6 +2400,34 @@ function initDebugTab(container: HTMLElement) {
 
 	container.innerHTML = sections.join("");
 	for (const bind of bindings) bind();
+
+	canDemoGift().then((allowed) => {
+		if (!allowed) return;
+		const demos: [GiftDemo, string][] = [
+			["eligible", "Eligible builder"],
+			["locked", "Audio locked"],
+			["winner", "Draw winner"],
+			["ineligible", "Not eligible"],
+		];
+		bindings.length = 0;
+		container.insertAdjacentHTML(
+			"beforeend",
+			actionCard("Holiday Gift Demo", null, [
+				...demos.map(([demo, label]) => ({
+					id: `gift-demo-${demo}`,
+					label,
+					run: async () =>
+						openGiftDemo(demo, await _showKilnDisclosures.getValue()),
+				})),
+				{
+					id: "gift-demo-prize",
+					label: "Prize card and notification",
+					run: () => window.location.assign(PRIZE_DEMO_URL),
+				},
+			]),
+		);
+		for (const bind of bindings) bind();
+	});
 
 	async function renderRequestLog() {
 		const view = document.getElementById("kd-reqlog-view");

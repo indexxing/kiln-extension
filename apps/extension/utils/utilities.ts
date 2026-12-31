@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-import type { Extension } from "@kiln/schemas";
+import { type Extension, Gifts } from "@kiln/schemas";
 import { endpoints } from "@/utils/endpoints";
 import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
 import { logCacheHit } from "@/utils/requestLog";
@@ -1161,6 +1161,7 @@ export interface FabricatedNotification {
 	date: Date;
 	url: string;
 	avatarUrl: string;
+	icon?: string;
 	unread?: boolean;
 	lightBell?: boolean;
 	onClick?: () => void;
@@ -1269,7 +1270,11 @@ export function injectNotification(notification: FabricatedNotification): void {
 	anchor.className = "text-reset";
 	anchor.innerHTML = `
 		<div class="notification-item ${notification.unread ? "unread" : ""}">
-			<img src="${escapeHtml(safeHttpUrl(notification.avatarUrl))}" class="rounded-circle border border-2 border-secondary" height="38">
+			${
+				notification.icon
+					? `<span class="rounded-circle border border-2 border-secondary d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px;"><i class="fas fa-${escapeHtml(notification.icon)}"></i></span>`
+					: `<img src="${escapeHtml(safeHttpUrl(notification.avatarUrl))}" class="rounded-circle border border-2 border-secondary" height="38">`
+			}
 			<div>
 				<div>${escapeHtml(notification.message)}</div>
 				<div class="small text-muted">${formatNotificationRelativeTime(notification.date)}</div>
@@ -1411,6 +1416,7 @@ export async function renderKilnNotifications(userId: number): Promise<void> {
 			date,
 			url: notification.url,
 			avatarUrl: notification.avatarUrl ?? "",
+			icon: notification.type === Gifts.WIN_NOTIFICATION ? "gift" : undefined,
 			unread: notification.seenAt === null,
 			lightBell: notification.seenAt === null && date.getTime() > bellOpenedAt,
 			onClick: () => {

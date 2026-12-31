@@ -16,13 +16,14 @@
 
 import { runFeature } from "@/utils/runFeature";
 import {
-	_sideProjectPromos,
 	_showKilnDisclosures,
+	_sideProjectPromos,
 	preferences,
 } from "@/utils/storage";
 import { getConfig, getFlag } from "@/utils/utilities";
 import * as addons from "./addons";
 import * as discovery from "./discovery";
+import * as downloads from "./downloads";
 import * as models from "./models";
 import * as uploads from "./uploads";
 import * as worlds from "./worlds";
@@ -60,6 +61,12 @@ export default defineContentScript({
 					if (values.enabled.includes("audioToolboxPreviews")) {
 						runFeature("audioToolboxPreviews", () =>
 							discovery.audioPreviews(showDisclosures),
+						);
+					}
+
+					if (values.enabled.includes("imageDownloads")) {
+						runFeature("imageDownloads", () =>
+							downloads.libraryImageDownloads(showDisclosures),
 						);
 					}
 
@@ -121,6 +128,15 @@ export default defineContentScript({
 					) {
 						runFeature("cairnPromo", () =>
 							worlds.cairnPromoCard(showDisclosures),
+						);
+					}
+
+					if (
+						values.enabled.includes("imageDownloads") &&
+						window.location.pathname.replace(/\/$/, "") === "/create/image"
+					) {
+						runFeature("imageDownloads", () =>
+							downloads.createImageDownloads(showDisclosures),
 						);
 					}
 

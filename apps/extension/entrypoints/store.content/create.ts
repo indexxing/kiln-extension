@@ -50,7 +50,7 @@ export async function clothingCreateBodyPreview(showDisclosures: boolean) {
 		"#kiln-create-body-select",
 	)!;
 
-	const { AvatarRenderer } = await import("../account.content/avatarRenderer");
+	const { AvatarRenderer } = await import("@kiln/avatar");
 	const renderer = new AvatarRenderer(canvas, { transparent: true });
 
 	let clothingUrl: string | null = null;

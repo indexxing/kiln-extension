@@ -14,7 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-import type { Extension, LOVE, PolyTrack, Polytoria } from "@kiln/schemas";
+import type {
+	AvatarPoses,
+	Extension,
+	Gifts,
+	LOVE,
+	PolyTrack,
+	Polytoria,
+} from "@kiln/schemas";
 import { defineExtensionMessaging } from "@webext-core/messaging";
 import { runInRequestContext } from "@/utils/requestLog";
 import type { PolytoriaTradeOwnerHistory } from "../../../packages/schemas/src/apis/love";
@@ -177,6 +184,7 @@ export interface ProtocolMap {
 	getItemMesh(id: number): Promise<Result<Polytoria.MeshApi>>;
 	getAssetAudio(id: number): Promise<Result<Polytoria.AudioApi>>;
 	getItemTexture(id: number): Promise<Result<Polytoria.TextureApi>>;
+	getImageDownloadUrl(id: number): Promise<Result<Polytoria.TextureApi>>;
 	fetchCdnImageDataUrl(url: string): Promise<Result<string>>;
 	getItemOwners(data: {
 		itemId: number;
@@ -394,6 +402,14 @@ export interface ProtocolMap {
 		reason: string;
 	}): Promise<Result<Extension.ReportThemeApi>>;
 
+	getAvatarPose(
+		userId: number,
+	): Promise<Result<{ data: { url: string } | null }>>;
+	getMyAvatarPoses(userId: number): Promise<Result<AvatarPoses.MyPoses>>;
+	setAvatarPose(data: {
+		userId: number;
+		poseId: string | null;
+	}): Promise<Result<AvatarPoses.MyPoses>>;
 	getProfileTheme(userId: number): Promise<Result<Extension.ProfileThemeApi>>;
 	getMyProfileTheme(userId: number): Promise<Result<Extension.ProfileThemeApi>>;
 	saveProfileTheme(
@@ -548,6 +564,7 @@ export interface ProtocolMap {
 		body: string;
 		imageAssetId?: number;
 		audioAssetId?: number;
+		replyToId?: number;
 	}): Promise<Result<Extension.SendDirectMessageApi>>;
 	markDirectConversationRead(data: {
 		userId: number;
@@ -557,6 +574,10 @@ export interface ProtocolMap {
 		userId: number;
 		partnerId: number;
 		blocked: boolean;
+	}): Promise<Result<null>>;
+	deleteDirectMessage(data: {
+		userId: number;
+		messageId: number;
 	}): Promise<Result<null>>;
 	reportDirectMessage(data: {
 		userId: number;
@@ -594,10 +615,22 @@ export interface ProtocolMap {
 		body: string;
 		imageAssetId?: number;
 		audioAssetId?: number;
+		replyToId?: number;
 	}): Promise<Result<Extension.SendGroupMessageApi>>;
 	markGroupConversationRead(data: {
 		userId: number;
 		groupId: number;
+	}): Promise<Result<null>>;
+	setGroupMuted(data: {
+		userId: number;
+		groupId: number;
+		muted: boolean;
+	}): Promise<Result<null>>;
+	setGroupMemberMuted(data: {
+		userId: number;
+		groupId: number;
+		memberId: number;
+		muted: boolean;
 	}): Promise<Result<null>>;
 	inviteGroupMember(data: {
 		userId: number;
@@ -608,6 +641,10 @@ export interface ProtocolMap {
 		userId: number;
 		groupId: number;
 		memberId: number;
+	}): Promise<Result<null>>;
+	deleteGroupMessage(data: {
+		userId: number;
+		messageId: number;
 	}): Promise<Result<null>>;
 	reportGroupMessage(data: {
 		userId: number;
@@ -653,6 +690,25 @@ export interface ProtocolMap {
 	getEventItems(eventId: number): Promise<Result<Extension.EventItemsApi>>;
 	getEventProgress(userId: number): Promise<Result<Polytoria.EventItemsApi>>;
 	getJollytoria(): Promise<Result<Extension.JollytoriaApi["data"]>>;
+	claimGift(userId: number): Promise<Result<void>>;
+	getGiftBadge(userId: number): Promise<Result<boolean>>;
+	getGiftStatus(userId: number): Promise<Result<Gifts.Status>>;
+	checkGiftWorld(data: {
+		userId: number;
+		placeId: number;
+	}): Promise<Result<Gifts.World>>;
+	submitGiftUpload(data: {
+		userId: number;
+		kind: Gifts.Kind;
+		name: string;
+		placeId: number;
+		fileName: string;
+		file: string;
+	}): Promise<Result<Gifts.Upload>>;
+	withdrawGiftUpload(data: {
+		userId: number;
+		id: string;
+	}): Promise<Result<void>>;
 	getGreatDivideStats(
 		userId: number,
 	): Promise<Result<Extension.GreatDivideStatsApi | Extension.ErrorGeneric>>;

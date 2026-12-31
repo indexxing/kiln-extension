@@ -1119,6 +1119,87 @@ a.kiln-pm-title:hover {
 	white-space: pre-wrap;
 }
 
+.kiln-pm-line {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+}
+
+.kiln-pm-line > .kiln-pm-bubble {
+	min-width: 0;
+}
+
+.kiln-pm-row--mine .kiln-pm-line {
+	flex-direction: row-reverse;
+}
+
+.kiln-pm-menu {
+	position: relative;
+	flex-shrink: 0;
+	opacity: 0;
+}
+
+.kiln-pm-row:hover .kiln-pm-menu,
+.kiln-pm-menu:focus-within,
+.kiln-pm-menu--open {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.kiln-pm-menu {
+		opacity: 1;
+	}
+}
+
+.kiln-pm-menu .dropdown-menu {
+	top: 100%;
+	left: 0;
+	min-width: 9rem;
+	font-size: 0.85rem;
+}
+
+.kiln-pm-row--mine .kiln-pm-menu .dropdown-menu {
+	right: 0;
+	left: auto;
+}
+
+.kiln-pm-menu .dropdown-menu.kiln-pm-menu-up {
+	top: auto;
+	bottom: 100%;
+}
+
+.kiln-pm-quote {
+	display: flex;
+	flex-direction: column;
+	max-width: 100%;
+	margin-bottom: 2px;
+	padding: 1px 8px;
+	border: 0;
+	border-left: 3px solid var(--kiln-pm-accent);
+	background: transparent;
+	color: inherit;
+	font-size: 0.75rem;
+	text-align: left;
+	opacity: 0.75;
+}
+
+.kiln-pm-quote-preview {
+	overflow: hidden;
+	max-width: 100%;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.kiln-pm-replying-text {
+	flex-grow: 1;
+	min-width: 0;
+}
+
+.kiln-pm-row--highlight .kiln-pm-bubble {
+	outline: 2px solid var(--kiln-pm-accent);
+}
+
 .kiln-pm-bubble--theirs {
 	background-color: var(--kiln-pm-inset);
 	color: var(--kiln-pm-inset-text);
@@ -1149,6 +1230,11 @@ a.kiln-pm-title:hover {
 .kiln-pm-text {
 	padding: 7px 12px;
 	line-height: 1.35;
+}
+
+.kiln-pm-text--deleted {
+	font-style: italic;
+	opacity: 0.7;
 }
 
 .kiln-pm-image {

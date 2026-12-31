@@ -110,6 +110,16 @@ onMessage("getItemTexture", ({ data: id }) =>
 	}),
 );
 
+onMessage("getImageDownloadUrl", ({ data: id }) =>
+	handle(async () => {
+		const config = await withApi("public_api", "public");
+		return safeFetch(
+			`${config.resolvedUrls.public}assets/serve/${id}/Asset`,
+			Polytoria.MeshApiSchema,
+		);
+	}),
+);
+
 const MAX_CDN_IMAGE_BYTES = 5 * 1024 * 1024;
 
 onMessage("fetchCdnImageDataUrl", ({ data: url }) =>

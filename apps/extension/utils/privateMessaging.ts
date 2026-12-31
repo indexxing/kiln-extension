@@ -47,6 +47,8 @@ type Thread = {
 	groupId: number | null;
 	ownerId: number;
 	members: Extension.GroupMember[];
+	muted: boolean;
+	mutedUserIds: number[];
 	username: string;
 	thumbnail: string | null;
 	playing: Extension.DirectMessagesApi["data"]["playing"];
@@ -66,6 +68,8 @@ type ThreadData = {
 	unavailableReason: string | null;
 	playing: Thread["playing"];
 	members: Extension.GroupMember[];
+	muted: boolean;
+	mutedUserIds: number[];
 	ownerId: number;
 	name: string | null;
 };
@@ -81,6 +85,7 @@ type Outgoing = {
 	body: string;
 	image: DraftImage | null;
 	audio: DraftAudio | null;
+	replyTo: Extension.MessageReply | null;
 	createdAt: string;
 	state: "sending" | "failed";
 	error: string | null;
@@ -96,6 +101,8 @@ type Row = {
 	audioAssetId: number | null;
 	audioUrl: string | null;
 	createdAt: string;
+	deleted: boolean;
+	replyTo: Extension.MessageReply | null;
 	status: Message["status"] | Outgoing["state"];
 	error: string | null;
 	message: Message | null;
@@ -121,6 +128,7 @@ const GROUP_WINDOW_MS = 5 * 60_000;
 const COUNTER_THRESHOLD = 0.8;
 const NEAR_BOTTOM_PX = 40;
 const FLASH_MS = 5000;
+const REPLY_PREVIEW_LENGTH = 200;
 const EXPANDED_PARAM = "kiln-messages";
 const EXPANDED_ATTRIBUTE = "data-kiln-pm-expanded";
 const PAGE_CLASSES = ["container", "p-0", "p-md-2", "p-lg-3", "p-xl-4"];
@@ -424,6 +432,8 @@ class MessagingWidget {
 	private draft = "";
 	private draftImage: DraftImage | null = null;
 	private draftAudio: DraftAudio | null = null;
+	private draftReply: Extension.MessageReply | null = null;
+	private closeMenu: (() => void) | null = null;
 	private pickerOpen = false;
 	private pickerKind: "image" | "audio" = "image";
 	private confirmingBlock = false;
@@ -487,6 +497,7 @@ class MessagingWidget {
 			draft: inThread ? this.draft : "",
 			draftImage: inThread ? this.draftImage : null,
 			draftAudio: inThread ? this.draftAudio : null,
+			draftReply: inThread ? this.draftReply : null,
 		};
 		this.persistChain = this.persistChain
 			.then(() => _messagingUiState.getValue())
@@ -525,6 +536,7 @@ class MessagingWidget {
 				state.draftAudio && POLYTORIA_CDN_URL.test(state.draftAudio.url)
 					? state.draftAudio
 					: null;
+			this.draftReply = state.draftReply ?? null;
 			void this.loadConversations();
 			if (restoreGroupId !== null) await this.openGroup(restoreGroupId, false);
 			else if (state.partnerId !== null)
@@ -533,6 +545,7 @@ class MessagingWidget {
 			this.draft = "";
 			this.draftImage = null;
 			this.draftAudio = null;
+			this.draftReply = null;
 		}
 		this.renderPanel();
 		await this.loadConversations();
@@ -649,6 +662,8 @@ class MessagingWidget {
 			groupId: null,
 			ownerId: 0,
 			members: [],
+			muted: false,
+			mutedUserIds: [],
 			username: known?.username ?? this.knownNames.get(partnerId) ?? "Messages",
 			thumbnail: known?.thumbnail ?? null,
 			playing: null,
@@ -660,6 +675,7 @@ class MessagingWidget {
 			loading: true,
 		};
 		const pending = this.thread;
+		if (focus) this.draftReply = null;
 		this.view = "thread";
 		this.stuckToBottom = true;
 		this.pickerOpen = false;
@@ -690,6 +706,8 @@ class MessagingWidget {
 			groupId: null,
 			ownerId: 0,
 			members: [],
+			muted: false,
+			mutedUserIds: [],
 			loading: false,
 			username:
 				data.username.startsWith("User ") && knownName
@@ -709,6 +727,8 @@ class MessagingWidget {
 			groupId,
 			ownerId: 0,
 			members: [],
+			muted: false,
+			mutedUserIds: [],
 			username: known?.name ?? this.knownGroups.get(groupId) ?? "Group chat",
 			thumbnail: null,
 			playing: null,
@@ -720,6 +740,7 @@ class MessagingWidget {
 			loading: true,
 		};
 		const pending = this.thread;
+		if (focus) this.draftReply = null;
 		this.view = "thread";
 		this.stuckToBottom = true;
 		this.pickerOpen = false;
@@ -746,6 +767,8 @@ class MessagingWidget {
 			messages: data.messages,
 			hasMore: data.hasMore,
 			members: data.members,
+			muted: data.muted,
+			mutedUserIds: data.mutedUserIds,
 			ownerId: data.ownerId,
 			unavailableReason: data.unavailableReason,
 			username: data.name ?? pending.username,
@@ -792,6 +815,8 @@ class MessagingWidget {
 					unavailableReason: data.unavailableReason,
 					playing: null,
 					members: data.members,
+					muted: data.muted,
+					mutedUserIds: data.mutedUserIds,
 					ownerId: data.ownerId,
 					name: data.name,
 				},
@@ -814,6 +839,8 @@ class MessagingWidget {
 				unavailableReason: data.unavailableReason,
 				playing: data.playing,
 				members: [],
+				muted: false,
+				mutedUserIds: [],
 				ownerId: 0,
 				name: null,
 			},
@@ -869,7 +896,13 @@ class MessagingWidget {
 		let changed = latest.length > 0 && !known.has(latest[latest.length - 1].id);
 		for (const m of latest) {
 			const existing = known.get(m.id);
-			if (existing && existing.status !== m.status) changed = true;
+			if (
+				existing &&
+				(existing.status !== m.status ||
+					existing.deleted !== m.deleted ||
+					existing.replyTo?.preview !== m.replyTo?.preview)
+			)
+				changed = true;
 			known.set(m.id, m);
 		}
 		const visibleIds = new Set(latest.map((m) => m.id));
@@ -886,19 +919,23 @@ class MessagingWidget {
 				.filter(
 					(m) =>
 						m.senderId !== this.userId &&
+						!data.mutedUserIds.includes(m.senderId) &&
 						!thread.messages.some((old) => old.id === m.id),
 				)
 				.map((m) => m.id),
 		);
-		if (incoming > 0)
+		if (incoming > 0 && !data.muted)
 			void this.announce(
 				thread.groupId === null ? incoming : 0,
 				thread.groupId === null ? 0 : incoming,
 			);
 
 		thread.messages = [...known.values()].sort((a, b) => a.id - b.id);
-		const groupKey = (t: { ownerId: number; members: Thread["members"] }) =>
-			JSON.stringify([t.ownerId, t.members]);
+		const groupKey = (t: {
+			ownerId: number;
+			members: Thread["members"];
+			muted: boolean;
+		}) => JSON.stringify([t.ownerId, t.members, t.muted]);
 		const chromeChanged =
 			thread.blocked !== data.blocked ||
 			thread.request !== data.request ||
@@ -913,6 +950,8 @@ class MessagingWidget {
 		thread.unavailableReason = data.unavailableReason;
 		if (thread.groupId !== null) {
 			thread.members = data.members;
+			thread.muted = data.muted;
+			thread.mutedUserIds = data.mutedUserIds;
 			thread.ownerId = data.ownerId;
 			if (data.name) thread.username = data.name;
 		}
@@ -986,6 +1025,7 @@ class MessagingWidget {
 		body: string,
 		image: DraftImage | null,
 		audio: DraftAudio | null,
+		replyTo: Extension.MessageReply | null,
 	): void {
 		const thread = this.thread;
 		if (!thread) return;
@@ -996,6 +1036,7 @@ class MessagingWidget {
 			body,
 			image,
 			audio,
+			replyTo,
 			createdAt: new Date().toISOString(),
 			state: "sending",
 			error: null,
@@ -1022,6 +1063,7 @@ class MessagingWidget {
 							body: item.body,
 							imageAssetId: item.image?.assetId,
 							audioAssetId: item.audio?.assetId,
+							replyToId: item.replyTo?.id,
 						})
 					: await sendMessage("sendDirectMessage", {
 							userId: this.userId,
@@ -1029,6 +1071,7 @@ class MessagingWidget {
 							body: item.body,
 							imageAssetId: item.image?.assetId,
 							audioAssetId: item.audio?.assetId,
+							replyToId: item.replyTo?.id,
 						});
 			} catch (err: unknown) {
 				return {
@@ -1097,6 +1140,46 @@ class MessagingWidget {
 		this.confirmingBlock = false;
 		this.renderPanel();
 		return null;
+	}
+
+	private async setGroupMuted(muted: boolean): Promise<void> {
+		const thread = this.thread;
+		if (!thread || thread.groupId === null) return;
+		const result = await sendMessage("setGroupMuted", {
+			userId: this.userId,
+			groupId: thread.groupId,
+			muted,
+		});
+		if (result.ok) {
+			this.sendVersion++;
+			thread.muted = muted;
+			const convo = this.groups.find((g) => g.id === thread.groupId);
+			if (convo) convo.muted = muted;
+		}
+		if (this.thread !== thread || this.view !== "thread") return;
+		this.renderPanel();
+		if (!result.ok) this.flash(result.message);
+	}
+
+	private async setMemberMuted(
+		memberId: number,
+		muted: boolean,
+	): Promise<void> {
+		const thread = this.thread;
+		if (!thread || thread.groupId === null) return;
+		const result = await sendMessage("setGroupMemberMuted", {
+			userId: this.userId,
+			groupId: thread.groupId,
+			memberId,
+			muted,
+		});
+		if (!result.ok) {
+			if (this.thread === thread) this.flash(result.message);
+			return;
+		}
+		this.sendVersion++;
+		thread.mutedUserIds = thread.mutedUserIds.filter((id) => id !== memberId);
+		if (muted) thread.mutedUserIds.push(memberId);
 	}
 
 	private flash(message: string): void {
@@ -1190,6 +1273,7 @@ class MessagingWidget {
 		this.draft = "";
 		this.draftImage = null;
 		this.draftAudio = null;
+		this.draftReply = null;
 		this.pickerOpen = false;
 		this.confirmingBlock = false;
 		this.view = "list";
@@ -1204,6 +1288,7 @@ class MessagingWidget {
 		this.draft = "";
 		this.draftImage = null;
 		this.draftAudio = null;
+		this.draftReply = null;
 		this.pickerOpen = false;
 		this.confirmingBlock = false;
 		this.view = "list";
@@ -1311,7 +1396,16 @@ class MessagingWidget {
 				`Members (${thread.members.filter((m) => m.status === "active").length})`,
 			);
 			membersBtn.addEventListener("click", () => this.openMembersModal());
-			header.append(membersBtn);
+			const muteBtn = iconButton(
+				thread.muted ? "fa-bell-slash" : "fa-bell",
+				thread.muted ? "Unmute group chat" : "Mute group chat",
+			);
+			muteBtn.classList.toggle("kiln-pm-iconbtn--active", thread.muted);
+			muteBtn.addEventListener("click", () => {
+				muteBtn.disabled = true;
+				void this.setGroupMuted(!thread.muted);
+			});
+			header.append(muteBtn, membersBtn);
 		} else if (this.view === "thread" && thread && !thread.loading) {
 			const blockBtn = iconButton(
 				"fa-ban",
@@ -1722,7 +1816,12 @@ class MessagingWidget {
 				h(
 					"div",
 					{ class: "kiln-pm-convo-top" },
-					h("div", { class: "kiln-pm-convo-name" }, group.name),
+					h(
+						"div",
+						{ class: "kiln-pm-convo-name" },
+						group.name,
+						group.muted && icon("fa-bell-slash ms-1"),
+					),
 					h(
 						"div",
 						{ class: "kiln-pm-convo-time" },
@@ -2079,11 +2178,17 @@ class MessagingWidget {
 			queueMicrotask(() => idInput.focus());
 		};
 
+		const replySlot = h("div", { class: "kiln-pm-slot kiln-pm-reply-slot" });
+		this.fillReplySlot(replySlot);
+
 		const submit = () => {
 			const text = input.value.trim();
 			const image = this.draftImage;
 			const audio = this.draftAudio;
 			if (!text && !image && !audio) return;
+			const replyTo = this.draftReply;
+			this.draftReply = null;
+			this.fillReplySlot(replySlot);
 			this.draft = "";
 			this.draftImage = null;
 			this.draftAudio = null;
@@ -2093,7 +2198,7 @@ class MessagingWidget {
 			renderAttachment();
 			update();
 			this.persist();
-			this.queueMessage(text, image, audio);
+			this.queueMessage(text, image, audio, replyTo);
 			input.focus();
 		};
 
@@ -2106,6 +2211,9 @@ class MessagingWidget {
 			if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
 				e.preventDefault();
 				submit();
+			} else if (e.key === "Escape" && this.draftReply) {
+				e.stopPropagation();
+				this.setDraftReply(null);
 			}
 		});
 		const togglePicker = (kind: "image" | "audio") => {
@@ -2123,6 +2231,7 @@ class MessagingWidget {
 		renderPicker();
 		composer.append(
 			pickerSlot,
+			replySlot,
 			attachmentSlot,
 			h(
 				"div",
@@ -2157,6 +2266,8 @@ class MessagingWidget {
 			audioAssetId: message.audioAssetId,
 			audioUrl: message.audioUrl,
 			createdAt: message.createdAt,
+			deleted: message.deleted,
+			replyTo: message.replyTo,
 			status: message.status,
 			error: null,
 			message,
@@ -2174,6 +2285,8 @@ class MessagingWidget {
 				audioAssetId: outgoing.audio?.assetId ?? null,
 				audioUrl: outgoing.audio?.url ?? null,
 				createdAt: outgoing.createdAt,
+				deleted: false,
+				replyTo: outgoing.replyTo,
 				status: outgoing.state,
 				error: outgoing.error,
 				message: null,
@@ -2220,7 +2333,7 @@ class MessagingWidget {
 			);
 
 		const grouped = (a: Row | undefined, b: Row | undefined): boolean => {
-			if (!a || !b || a.senderId !== b.senderId) return false;
+			if (!a || !b || a.senderId !== b.senderId || b.replyTo) return false;
 			const [dateA, dateB] = [new Date(a.createdAt), new Date(b.createdAt)];
 			return (
 				dateA.toDateString() === dateB.toDateString() &&
@@ -2243,6 +2356,8 @@ class MessagingWidget {
 			const showMeta =
 				!grouped(row, rows[index + 1]) || row.status === "failed";
 			const signature = JSON.stringify([
+				row.deleted,
+				row.replyTo?.preview,
 				row.status,
 				row.error,
 				joined,
@@ -2281,7 +2396,14 @@ class MessagingWidget {
 			{ class: `kiln-pm-bubble ${bubbleKind}` },
 			messageImage(row.imageAssetId, row.imageUrl, () => this.onImageLoad()),
 			messageAudio(row.audioAssetId, row.audioUrl),
-			row.body && h("div", { class: "kiln-pm-text" }, row.body),
+			row.body &&
+				h(
+					"div",
+					{
+						class: `kiln-pm-text${row.deleted ? " kiln-pm-text--deleted" : ""}`,
+					},
+					row.body,
+				),
 		);
 
 		const meta = h("div", { class: "kiln-pm-meta" });
@@ -2331,25 +2453,6 @@ class MessagingWidget {
 				);
 		}
 
-		const message = row.message;
-		if (!mine && message) {
-			const reportBtn = h(
-				"button",
-				{ class: "kiln-pm-link kiln-pm-report-link", type: "button" },
-				"Report",
-			);
-			reportBtn.addEventListener("click", () => {
-				this.reporting = message;
-				if (this.expanded) {
-					this.openReportModal();
-					return;
-				}
-				this.view = "report";
-				this.renderPanel();
-			});
-			meta.append(reportBtn);
-		}
-
 		const sender =
 			this.thread?.groupId != null && !mine && !joined && row.senderName
 				? h(
@@ -2363,16 +2466,236 @@ class MessagingWidget {
 					)
 				: null;
 
+		const message = row.message;
+		const menu =
+			message && !(mine && message.deleted) ? this.renderMenu(message) : null;
+
 		return h(
 			"div",
 			{
 				class: `kiln-pm-row${mine ? " kiln-pm-row--mine" : ""}${joined ? " kiln-pm-row--grouped" : ""}`,
+				"data-message-id": message ? String(message.id) : false,
 			},
 			sender,
-			bubble,
+			row.replyTo && this.renderQuote(row.replyTo),
+			h("div", { class: "kiln-pm-line" }, bubble, menu),
 			createLinkEmbeds(row.body, () => this.onImageLoad()),
 			meta.childElementCount > 0 && meta,
 		);
+	}
+
+	private replyName(reply: Extension.MessageReply): string | null {
+		if (reply.senderId === null) return null;
+		if (reply.senderId === this.userId) return "You";
+		return reply.senderUsername ?? this.thread?.username ?? null;
+	}
+
+	private canReply(): boolean {
+		return !!this.host.querySelector(".kiln-pm-reply-slot");
+	}
+
+	private setDraftReply(reply: Extension.MessageReply | null): void {
+		this.draftReply = reply;
+		const slot = this.host.querySelector<HTMLElement>(".kiln-pm-reply-slot");
+		if (slot) this.fillReplySlot(slot);
+		this.host.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+		this.persist();
+	}
+
+	private startReply(message: Message): void {
+		this.setDraftReply({
+			id: message.id,
+			senderId: message.senderId,
+			senderUsername:
+				"senderUsername" in message ? message.senderUsername : null,
+			preview:
+				message.body.slice(0, REPLY_PREVIEW_LENGTH) ||
+				(message.audioAssetId ? AUDIO_PREVIEW : IMAGE_PREVIEW),
+		});
+	}
+
+	private fillReplySlot(slot: HTMLElement): void {
+		slot.replaceChildren();
+		const reply = this.draftReply;
+		if (!reply) return;
+		const cancel = iconButton("fa-xmark", "Cancel reply");
+		cancel.addEventListener("click", () => this.setDraftReply(null));
+		const name = this.replyName(reply);
+		slot.append(
+			h(
+				"div",
+				{ class: "kiln-pm-attachment kiln-pm-replying" },
+				icon("fa-reply"),
+				h(
+					"div",
+					{ class: "kiln-pm-replying-text" },
+					h("strong", {}, name ? `Replying to ${name}` : "Replying"),
+					h("div", { class: "kiln-pm-quote-preview" }, reply.preview),
+				),
+				cancel,
+			),
+		);
+	}
+
+	private renderQuote(reply: Extension.MessageReply): HTMLElement {
+		const name = this.replyName(reply);
+		const quote = h(
+			"button",
+			{ class: "kiln-pm-quote", type: "button" },
+			name && h("strong", {}, name),
+			h("span", { class: "kiln-pm-quote-preview" }, reply.preview),
+		);
+		quote.addEventListener("click", () => this.showMessage(reply.id));
+		return quote;
+	}
+
+	private showMessage(messageId: number): void {
+		const row = this.host.querySelector<HTMLElement>(
+			`[data-message-id="${messageId}"]`,
+		);
+		if (!row) return;
+		this.stuckToBottom = false;
+		row.scrollIntoView({ block: "center", behavior: "smooth" });
+		row.classList.add("kiln-pm-row--highlight");
+		setTimeout(() => row.classList.remove("kiln-pm-row--highlight"), 1500);
+	}
+
+	private openReport(message: Message): void {
+		this.reporting = message;
+		if (this.expanded) {
+			this.openReportModal();
+			return;
+		}
+		this.view = "report";
+		this.renderPanel();
+	}
+
+	private renderMenu(message: Message): HTMLElement {
+		const toggle = iconButton("fa-ellipsis", "Message options");
+		toggle.setAttribute("aria-haspopup", "true");
+		toggle.setAttribute("aria-expanded", "false");
+		const wrap = h("div", { class: "kiln-pm-menu" }, toggle);
+
+		const open = () => {
+			const mine = message.senderId === this.userId;
+			const menu = h("div", { class: "dropdown-menu show" });
+			const item = (name: string, label: string) => {
+				const button = h(
+					"button",
+					{ class: "dropdown-item", type: "button" },
+					icon(`${name} me-2`),
+					h("span", {}, label),
+				);
+				menu.append(button);
+				return button;
+			};
+			const onOutside = (e: Event) => {
+				if (!e.composedPath().includes(wrap)) close();
+			};
+			const close = () => {
+				document.removeEventListener("pointerdown", onOutside, true);
+				menu.remove();
+				wrap.classList.remove("kiln-pm-menu--open");
+				toggle.setAttribute("aria-expanded", "false");
+				this.closeMenu = null;
+			};
+
+			if (!message.deleted && message.status === "approved" && this.canReply())
+				item("fa-reply", "Reply").addEventListener("click", () => {
+					close();
+					this.startReply(message);
+				});
+			if (!mine && "senderUsername" in message) {
+				const muted = !!this.thread?.mutedUserIds.includes(message.senderId);
+				item(
+					muted ? "fa-bell" : "fa-bell-slash",
+					`${muted ? "Unmute" : "Mute"} ${message.senderUsername}`,
+				).addEventListener("click", () => {
+					close();
+					void this.setMemberMuted(message.senderId, !muted);
+				});
+			}
+			if (!mine)
+				item("fa-flag", "Report").addEventListener("click", () => {
+					close();
+					this.openReport(message);
+				});
+			else if (!message.deleted) {
+				const remove = item("fa-trash", "Delete");
+				let confirming = false;
+				remove.addEventListener("click", () => {
+					if (!confirming) {
+						confirming = true;
+						remove.lastElementChild!.textContent = "Confirm delete";
+						return;
+					}
+					remove.disabled = true;
+					close();
+					void this.deleteMessage(message);
+				});
+			}
+			if (menu.childElementCount === 0) return;
+
+			this.closeMenu?.();
+			this.closeMenu = close;
+			wrap.append(menu);
+			wrap.classList.add("kiln-pm-menu--open");
+			toggle.setAttribute("aria-expanded", "true");
+			document.addEventListener("pointerdown", onOutside, true);
+			const body = this.host.querySelector<HTMLElement>(".kiln-pm-body");
+			if (
+				body &&
+				menu.getBoundingClientRect().bottom >
+					body.getBoundingClientRect().bottom
+			)
+				menu.classList.add("kiln-pm-menu-up");
+			menu.querySelector("button")?.focus({ preventScroll: true });
+		};
+
+		toggle.addEventListener("click", () => {
+			if (wrap.classList.contains("kiln-pm-menu--open")) this.closeMenu?.();
+			else open();
+		});
+		wrap.addEventListener("keydown", (e) => {
+			if (e.key !== "Escape" || !this.closeMenu) return;
+			e.stopPropagation();
+			this.closeMenu();
+			toggle.focus();
+		});
+		return wrap;
+	}
+
+	private async deleteMessage(message: Message): Promise<void> {
+		const thread = this.thread;
+		if (!thread) return;
+		const request = { userId: this.userId, messageId: message.id };
+		const result =
+			thread.groupId !== null
+				? await sendMessage("deleteGroupMessage", request)
+				: await sendMessage("deleteDirectMessage", request);
+		if (this.thread !== thread) return;
+		if (!result.ok) {
+			this.flash(result.message);
+			return;
+		}
+		this.sendVersion++;
+		if (this.draftReply?.id === message.id) this.setDraftReply(null);
+		thread.messages = thread.messages.map((m) =>
+			m.id === message.id
+				? {
+						...m,
+						body: "[deleted]",
+						imageAssetId: null,
+						imageUrl: null,
+						audioAssetId: null,
+						audioUrl: null,
+						deleted: true,
+					}
+				: m.replyTo?.id === message.id
+					? { ...m, replyTo: { ...m.replyTo, preview: "[deleted]" } }
+					: m,
+		);
+		this.updateMessages();
 	}
 
 	private onImageLoad(): void {

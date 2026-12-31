@@ -674,6 +674,12 @@ export type MessagingUiState = {
 	draft: string;
 	draftImage?: { assetId: number; url: string } | null;
 	draftAudio?: { assetId: number; url: string } | null;
+	draftReply?: {
+		id: number;
+		senderId: number | null;
+		senderUsername: string | null;
+		preview: string;
+	} | null;
 };
 
 export const _messagingUiState = storage.defineItem<
@@ -863,6 +869,15 @@ export const _errorLog = storage.defineItem<KilnErrorLogEntry[]>(
 		fallback: [],
 		version: 1,
 	},
+);
+
+export const _giftSeen = storage.defineItem<number[]>("local:giftSeen", {
+	fallback: [],
+});
+
+export const _giftCheckIns = storage.defineItem<Record<number, number>>(
+	"local:giftCheckIns",
+	{ fallback: {} },
 );
 
 const _feedbackClientId = storage.defineItem<string | null>(

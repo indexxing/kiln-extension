@@ -1,5 +1,5 @@
 {
-	"latestVersion": "2.17.1",
+	"latestVersion": "2.18.0",
 	"notices": [],
 	"apiAvailability": {
 		"public": true,
@@ -20,6 +20,8 @@
 		"features.customProfileThemes.thanksgivingEffects": false,
 		"features.customProfileThemes.useThisTheme": false,
 		"features.eventProgressTracker.enabled": false,
+		"features.gifts.badge": false,
+		"features.gifts.enabled": true,
 		"features.guildCreationsTab.showOnEventsGuild": true,
 		"features.modelUploader.enabled": false,
 		"features.modelUploader.hide": true,
@@ -48,7 +50,7 @@
 		"maxPublishedAddons": 5,
 		"maxAddonThumbnailBytes": 524288,
 		"minReviewPlaytimeMinutes": 5,
-		"maxGroupMembers": 50,
+		"maxGroupMembers": 500,
 		"maxAddonPackageBytes": 5242880,
 		"maxModelBytes": 41943040,
 		"maxProfileThemeVideos": 2,
@@ -60,7 +62,15 @@
 		"maxAddonInstalls": 10,
 		"maxDirectMessageLength": 1000,
 		"maxGroupMessageLength": 1000,
-		"maxSyncedBlocks": 5000
+		"maxSyncedBlocks": 5000,
+		"giftAudioBricks": 150,
+		"giftAudioPoolBricks": 1500,
+		"giftDrawMinKilnDays": 30,
+		"giftMeshes": 5,
+		"giftMinKilnDays": 30,
+		"giftMinPlaceVisits": 0,
+		"giftMaxRiskScore": 30,
+		"giftMaxWorldIdleDays": 60
 	},
 	"currentEvent": {
 		"name": "Jollytoria",

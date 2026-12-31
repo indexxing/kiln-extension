@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { AVATAR_POSES, AvatarRenderer } from "@kiln/avatar";
 import sadFace from "@/assets/sad-face.webp";
 import pageContent from "@/public/avatar-sandbox.html?raw";
 import { escapeHtml, safeHttpUrl } from "@/utils/escapeHtml";
@@ -30,8 +31,6 @@ import {
 	getUserDetails,
 } from "@/utils/utilities";
 import { avatarFigureSvg, bodyColorPickerSvg } from "./avatarFigure";
-import { AVATAR_POSES } from "./avatarPoses";
-import { AvatarRenderer } from "./avatarRenderer";
 import { creatorAutocomplete } from "./creatorAutocomplete";
 
 interface CreatorInfo {

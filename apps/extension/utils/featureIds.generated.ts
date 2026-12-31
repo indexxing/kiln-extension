@@ -131,7 +131,9 @@ export const ALL_FEATURE_IDS = [
 	"recap",
 	"darkWinter",
 	"modelUploader",
-	"syncBlockedUsers"
+	"syncBlockedUsers",
+	"avatarPoses",
+	"imageDownloads"
 ] as const;
 
 export type FeatureId = (typeof ALL_FEATURE_IDS)[number];

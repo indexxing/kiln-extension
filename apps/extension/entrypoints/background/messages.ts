@@ -113,7 +113,9 @@ onMessage("getDirectMessages", ({ data: { userId, partnerId, before } }) =>
 
 onMessage(
 	"sendDirectMessage",
-	({ data: { userId, recipientId, body, imageAssetId, audioAssetId } }) =>
+	({
+		data: { userId, recipientId, body, imageAssetId, audioAssetId, replyToId },
+	}) =>
 		handle(async () =>
 			withAuthSession(userId, (token, config) =>
 				safeFetch(
@@ -122,7 +124,12 @@ onMessage(
 					{
 						method: "POST",
 						headers: authHeaders(token),
-						body: JSON.stringify({ body, imageAssetId, audioAssetId }),
+						body: JSON.stringify({
+							body,
+							imageAssetId,
+							audioAssetId,
+							replyToId,
+						}),
 					},
 				),
 			),
@@ -153,6 +160,19 @@ onMessage("setDirectMessageBlock", ({ data: { userId, partnerId, blocked } }) =>
 					method: blocked ? "PUT" : "DELETE",
 					headers: authHeaders(token),
 				},
+			),
+		);
+		return null;
+	}),
+);
+
+onMessage("deleteDirectMessage", ({ data: { userId, messageId } }) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}messages/${messageId}`,
+				Extension.NullDataApi,
+				{ method: "DELETE", headers: authHeaders(token) },
 			),
 		);
 		return null;
@@ -269,7 +289,9 @@ onMessage("renameGroupConversation", ({ data: { userId, groupId, name } }) =>
 
 onMessage(
 	"sendGroupMessage",
-	({ data: { userId, groupId, body, imageAssetId, audioAssetId } }) =>
+	({
+		data: { userId, groupId, body, imageAssetId, audioAssetId, replyToId },
+	}) =>
 		handle(async () =>
 			withAuthSession(userId, (token, config) =>
 				safeFetch(
@@ -278,7 +300,12 @@ onMessage(
 					{
 						method: "POST",
 						headers: authHeaders(token),
-						body: JSON.stringify({ body, imageAssetId, audioAssetId }),
+						body: JSON.stringify({
+							body,
+							imageAssetId,
+							audioAssetId,
+							replyToId,
+						}),
 					},
 				),
 			),
@@ -297,6 +324,29 @@ onMessage("markGroupConversationRead", ({ data: { userId, groupId } }) =>
 		await expireKVCache("state", String(userId));
 		return null;
 	}),
+);
+
+const setMute = (userId: number, path: string, muted: boolean) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				groupUrl(config.resolvedUrls.extension, path),
+				Extension.NullDataApi,
+				{ method: muted ? "PUT" : "DELETE", headers: authHeaders(token) },
+			),
+		);
+		await expireKVCache("state", String(userId));
+		return null;
+	});
+
+onMessage("setGroupMuted", ({ data: { userId, groupId, muted } }) =>
+	setMute(userId, `/${groupId}/mute`, muted),
+);
+
+onMessage(
+	"setGroupMemberMuted",
+	({ data: { userId, groupId, memberId, muted } }) =>
+		setMute(userId, `/${groupId}/mutes/${memberId}`, muted),
 );
 
 onMessage("inviteGroupMember", ({ data: { userId, groupId, memberId } }) =>
@@ -329,6 +379,19 @@ onMessage("removeGroupMember", ({ data: { userId, groupId, memberId } }) =>
 			),
 		);
 		await expireKVCache("state", String(userId));
+		return null;
+	}),
+);
+
+onMessage("deleteGroupMessage", ({ data: { userId, messageId } }) =>
+	handle(async () => {
+		await withAuthSession(userId, (token, config) =>
+			safeFetch(
+				`${config.resolvedUrls.extension}messages/group-messages/${messageId}`,
+				Extension.NullDataApi,
+				{ method: "DELETE", headers: authHeaders(token) },
+			),
+		);
 		return null;
 	}),
 );

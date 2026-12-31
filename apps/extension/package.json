@@ -2,7 +2,7 @@
 	"name": "@kiln/extension",
 	"description": "Polytoria QOL browser extension",
 	"license": "GPL-3.0-only",
-	"version": "2.17.1",
+	"version": "2.18.0",
 	"type": "module",
 	"scripts": {
 		"predev": "bun scripts/gen-feature-ids.ts",
@@ -29,6 +29,7 @@
 		"wxt": "^0.19"
 	},
 	"dependencies": {
+		"@kiln/avatar": "workspace:*",
 		"@kiln/schemas": "workspace:*",
 		"@types/bun": "^1.3.13",
 		"@webext-core/messaging": "^2.3.0",

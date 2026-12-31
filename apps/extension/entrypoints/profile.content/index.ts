@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { Gifts } from "@kiln/schemas";
 import { getPreviewThemeId } from "@/utils/officialProfileThemes";
 import { runFeature } from "@/utils/runFeature";
 import {
@@ -210,6 +211,9 @@ export default defineContentScript({
 							document.getElementById("avatarToggleBtn")?.click(),
 						);
 					}
+					if (values.enabled.includes("avatarPoses") && Gifts.posesRevealed()) {
+						runFeature("avatarPoses", () => view.avatarPose(userId));
+					}
 					if (values.enabled.includes("avatarVersions")) {
 						runFeature("avatarVersions", () =>
 							view.avatarVersions(userId, showDisclosures),
@@ -220,6 +224,9 @@ export default defineContentScript({
 							view.pinnedAchievements(userId, showDisclosures),
 						);
 					}
+					runFeature("giftBadge", () =>
+						view.giftBadge(userId, showDisclosures),
+					);
 					if (values.enabled.includes("likeUser")) {
 						runFeature("likeUser", () =>
 							getUserDetails().then((self) => {

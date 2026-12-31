@@ -3185,6 +3185,40 @@
 			"on": [
 				"*"
 			]
+		},
+		{
+			"name": "Avatar Poses",
+			"desc": "Shows players' chosen poses on their profiles, and lets you pick your own on the avatar page. Only Kiln users can see poses. Picking one requires signing in to Kiln.",
+			"id": "avatarPoses",
+			"defaultEnabled": true,
+			"tags": [
+				"expression",
+				"new"
+			],
+			"page": "profiles",
+			"section": "Themes & avatar",
+			"on": [
+				"/u/+",
+				"/users/#",
+				"/my/avatar"
+			]
+		},
+		{
+			"name": "Quick Image Downloads",
+			"desc": "Quickly download images from the \"Community Creations\" tab!",
+			"id": "imageDownloads",
+			"defaultEnabled": true,
+			"tags": [
+				"utility",
+				"development",
+				"new"
+			],
+			"page": "creating",
+			"section": "Assets & library",
+			"on": [
+				"/create/image",
+				"/library*"
+			]
 		}
 	]
 }

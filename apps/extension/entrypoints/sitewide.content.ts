@@ -29,6 +29,7 @@ import { DARK_WINTER_CSS, NORTHERN_LIGHTS_CSS } from "@/utils/darkWinter";
 import { escapeHtml } from "@/utils/escapeHtml";
 import type { FeatureId } from "@/utils/featureIds.generated";
 import { checkForumMentions } from "@/utils/forumMentionNotifications";
+import { giftPopup } from "@/utils/gift";
 import { getPreviewThemeId } from "@/utils/officialProfileThemes";
 import { getPageSettings, openPageFeaturesPanel } from "@/utils/pagePanel";
 import {
@@ -213,6 +214,8 @@ export default defineContentScript({
 					preferences.getPreferences(),
 					_showKilnDisclosures.getValue(),
 				]).then(async ([values, showDisclosures]) => {
+					giftPopup(showDisclosures);
+
 					runFeature("deprecatedFeaturesBanner", () =>
 						injectDeprecatedFeaturesBanner(values.enabled),
 					);

@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import type { Extension, PolyTrack, Polytoria } from "@kiln/schemas";
+import { Gifts } from "@kiln/schemas";
 import {
 	renderEntry,
 	setLoadMoreState,
@@ -126,6 +127,36 @@ export async function pinnedAchievements(
 	} else {
 		document.getElementsByClassName("user-right")[0]?.prepend(section);
 	}
+}
+
+export async function giftBadge(userId: number, showDisclosures: boolean) {
+	const { flags } = await getConfig();
+	if (!getFlag(flags, "features.gifts.badge", false)) return;
+	const result = await sendMessage("getGiftBadge", userId);
+	if (!result.ok || !result.data) return;
+
+	const section = document.createElement("div");
+	section.innerHTML = `
+		<h6 class="section-title px-3 px-lg-0 mt-3">
+			<i class="fas fa-award me-1"></i> Kiln Badges${kilnDisclosureBadgeHtml(showDisclosures)}
+		</h6>
+		<div class="card mcard card-themed mt-2">
+			<div class="card-body d-flex align-items-center gap-3">
+				<img width="56" height="64" alt="">
+				<div>
+					<h6 class="mb-1">${Gifts.BADGE_NAME}</h6>
+					<p class="small text-muted mb-0">Opened Kiln's holiday present in 2026.</p>
+				</div>
+			</div>
+		</div>
+	`;
+	section.querySelector("img")!.src = browser.runtime.getURL(
+		"/svgs/gift-2026.svg",
+	);
+
+	const about = document.getElementById("user-about-bio-card");
+	if (about) about.insertAdjacentElement("afterend", section);
+	else document.getElementsByClassName("user-right")[0]?.prepend(section);
 }
 
 export async function likeButton(
@@ -712,7 +743,15 @@ export async function outfitCost(
 	if (config.apiAvailability.public) {
 		calculateBtn.innerHTML =
 			'<a class="text-decoration-underline text-success" style="text-decoration-color: rgb(15, 132, 79) !important;">$ calculate avatar cost</a>';
-		calculateBtn.children[0].addEventListener("click", calculate);
+		calculateBtn.children[0].addEventListener("click", () => {
+			calculateBtn.innerHTML =
+				'<span class="text-secondary"><i class="fas fa-spinner fa-spin me-2"></i>Calculating...</span>';
+			calculate().catch((error) => {
+				calculateBtn.innerHTML =
+					'<span class="text-secondary">Outfit cost unavailable, please try again later</span>';
+				console.error(error);
+			});
+		});
 	} else {
 		calculateBtn.innerHTML =
 			'<span class="text-secondary">Outfit cost unavailable, please try again later</span>';
@@ -1763,10 +1802,25 @@ export async function publicAvatarOutfits(
 	if (totalPages > 1) pane.appendChild(pager);
 }
 
+export async function avatarPose(userId: number) {
+	const result = await sendMessage("getAvatarPose", userId);
+	if (!result.ok || !result.data.data) return;
+
+	const image = document.getElementById("avatar2dImg");
+	if (!(image instanceof HTMLImageElement)) return;
+	const officialSrc = image.src;
+	const posed = new Image();
+	posed.onload = () => {
+		if (image.src !== officialSrc) return;
+		image.src = posed.src;
+		if (image.style.display === "none")
+			document.getElementById("avatarToggleBtn")?.click();
+	};
+	posed.src = result.data.data.url;
+}
+
 export async function avatarMeshDownloader(userId: number) {
-	const { AvatarRenderer } = await import(
-		"@/entrypoints/account.content/avatarRenderer"
-	);
+	const { AvatarRenderer } = await import("@kiln/avatar");
 
 	const dropdown = document.getElementsByClassName(
 		"dropdown-menu dropdown-menu-right",

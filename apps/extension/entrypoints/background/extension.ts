@@ -876,6 +876,13 @@ onMessage("getLikeCount", ({ data: userId }) =>
 	}),
 );
 
+onMessage("getGiftBadge", ({ data: userId }) =>
+	handle(async () => {
+		const { data } = await fetchUserProfile(userId);
+		return data.kiln?.giftBadge ?? false;
+	}),
+);
+
 onMessage("getKilnUsage", ({ data: userId }) =>
 	handle(async () => {
 		const { data } = await fetchUserProfile(userId);
@@ -1011,6 +1018,13 @@ onMessage("showPronounsPrompt", ({ data, sender }) =>
 		});
 
 		return (results[0]?.result as string | null) ?? null;
+	}),
+);
+
+onMessage("getAvatarPose", ({ data: userId }) =>
+	handle(async () => {
+		const { data } = await fetchUserProfile(userId);
+		return { data: data.kiln?.avatarPose ?? null };
 	}),
 );
 

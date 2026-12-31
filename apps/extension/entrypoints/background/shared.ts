@@ -124,7 +124,9 @@ export async function safeFetch<T>(
 			...options,
 			credentials: "include",
 			headers: {
-				"Content-Type": "application/json",
+				...(options.body instanceof FormData
+					? {}
+					: { "Content-Type": "application/json" }),
 				...clientHeader,
 				...options.headers,
 			},

@@ -1401,9 +1401,7 @@ export async function clothing3DPreview(showDisclosures: boolean) {
 			body.innerHTML = "";
 			body.appendChild(canvas);
 
-			const { AvatarRenderer } = await import(
-				"../account.content/avatarRenderer"
-			);
+			const { AvatarRenderer } = await import("@kiln/avatar");
 			const avatarRenderer = new AvatarRenderer(canvas);
 
 			modal.addEventListener("close", () => avatarRenderer.dispose(), {

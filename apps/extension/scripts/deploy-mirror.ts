@@ -64,9 +64,7 @@ async function addCopyrightToTree(treeHash: string): Promise<string> {
 		const name = line.slice(tabIdx + 1);
 
 		if (type === "tree") {
-			newEntries.push(
-				`040000 tree ${await addCopyrightToTree(hash)}\t${name}`,
-			);
+			newEntries.push(`040000 tree ${await addCopyrightToTree(hash)}\t${name}`);
 		} else if (
 			type === "blob" &&
 			name.endsWith(".ts") &&
@@ -98,13 +96,15 @@ const schemasTree = (
 	await $`git rev-parse HEAD:packages/schemas`.text()
 ).trim();
 
+const avatarTree = (await $`git rev-parse HEAD:packages/avatar`.text()).trim();
+
 const appsTree = await gitIn(
 	["mktree"],
 	`040000 tree ${await addCopyrightToTree(extensionTree)}\textension\n`,
 );
 const packagesTree = await gitIn(
 	["mktree"],
-	`040000 tree ${schemasTree}\tschemas\n`,
+	`040000 tree ${await addCopyrightToTree(avatarTree)}\tavatar\n040000 tree ${schemasTree}\tschemas\n`,
 );
 
 const [gitattrsBlob, gitignoreBlob, readmeBlob, biomeBlob, bunLockBlob] =
@@ -147,9 +147,7 @@ const newCommit = parentCommit
 	? (
 			await $`git commit-tree ${rootTree} -p ${parentCommit} -m ${`v${version}`}`.text()
 		).trim()
-	: (
-			await $`git commit-tree ${rootTree} -m ${`v${version}`}`.text()
-		).trim();
+	: (await $`git commit-tree ${rootTree} -m ${`v${version}`}`.text()).trim();
 
 console.log(`Pushing v${version} to ${MIRROR_URL}...`);
 await $`git push ${MIRROR_URL} ${newCommit}:refs/heads/main --force`;

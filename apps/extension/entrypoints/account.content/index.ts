@@ -14,9 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import { Gifts } from "@kiln/schemas";
 import { runFeature } from "@/utils/runFeature";
 import { _showKilnDisclosures, preferences } from "@/utils/storage";
 import * as avatar from "./avatar";
+import { avatarPosePicker } from "./avatarPose";
 import * as friends from "./friends";
 import * as settings from "./settings";
 import * as transactions from "./transactions";
@@ -88,6 +90,12 @@ export default defineContentScript({
 								contMove.parentElement.appendChild(sandboxButton);
 							});
 						}
+					}
+
+					if (values.enabled.includes("avatarPoses") && Gifts.posesRevealed()) {
+						runFeature("avatarPoses", () =>
+							avatarPosePicker(user.userId, showDisclosures),
+						);
 					}
 
 					if (values.enabled.includes("customBodyColorHexCodes")) {
